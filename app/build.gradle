@@ -7,6 +7,8 @@ plugins {
     id "com.google.devtools.ksp"
 }
 
+def releaseKeystore = findProperty("polkaKeystore")
+
 android {
     // Auxio implicitly depends on the native modules, explicitly specify it
     // here so the libraries are still stripped.
@@ -39,6 +41,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseKeystore) {
+            polka {
+                storeFile file(releaseKeystore)
+                storePassword findProperty("polkaKeystorePassword")
+                keyAlias "polka"
+                keyPassword findProperty("polkaKeystorePassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
@@ -46,6 +59,7 @@ android {
         }
 
         release {
+            signingConfig signingConfigs.findByName("polka")
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
@@ -59,7 +73,7 @@ android {
         fast {
             initWith release
             versionNameSuffix "-FAST"
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.findByName("polka") ?: signingConfigs.debug
             matchingFallbacks = ["release"]
         }
     }
