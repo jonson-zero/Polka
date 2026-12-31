@@ -21,8 +21,8 @@ ratings are kept in the app. pick a folder and polka also saves them there as js
 
 you need jdk 21, the android sdk with ndk, and cmake.
 
-    git clone --recurse-submodules https://github.com/jonson-zero/Auxio
-    cd Auxio
+    git clone --recurse-submodules https://github.com/jonson-zero/Polka
+    cd Polka
     ./gradlew app:packageFast
 
 ## credits
