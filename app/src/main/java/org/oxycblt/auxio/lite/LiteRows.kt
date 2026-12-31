@@ -199,6 +199,8 @@ internal class LiteRowList(
     var onSongsMoved: ((List<Song>) -> Unit)? = null
 
     init {
+        // Must come first to get touches before the handles that move songs.
+        addScrollbar()
         touchHelper.attachToRecyclerView(this)
         layoutManager = LinearLayoutManager(context)
         adapter = rowAdapter

@@ -319,6 +319,7 @@ class LiteActivity :
                 setHasFixedSize(true)
                 itemAnimator = null
                 clipToPadding = false
+                addScrollbar()
                 setShown(false)
                 // The default pool of 5 views is too small for a whole screen of songs.
                 recycledViewPool.setMaxRecycledViews(TYPE_SONG, SONG_POOL_SIZE)
@@ -780,12 +781,16 @@ class LiteActivity :
 
     private fun createTileList(columns: Int) =
         RecyclerView(this).apply {
-            layoutManager = GridLayoutManager(context, columns)
+            layoutManager =
+                GridLayoutManager(context, columns).apply {
+                    isUsingSpansToEstimateScrollbarDimensions = true
+                }
             adapter = albumAdapter
             setHasFixedSize(true)
             setItemViewCacheSize(columns * 4)
             itemAnimator = null
             clipToPadding = false
+            addScrollbar()
         }
 
     private fun createTabLabel(type: MusicType) =
