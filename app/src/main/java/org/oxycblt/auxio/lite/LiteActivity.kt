@@ -89,6 +89,7 @@ import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.state.ShuffleMode
 import org.oxycblt.auxio.rating.RatingsRepository
 import org.oxycblt.auxio.search.SearchEngine
+import org.oxycblt.auxio.ui.AppIcon
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.UISettingsImpl
 import org.oxycblt.auxio.util.isNight
@@ -500,6 +501,11 @@ class LiteActivity :
         updateActive()
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) AppIcon.applyChosen(this)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         musicRepository.removeUpdateListener(this)
@@ -876,6 +882,13 @@ class LiteActivity :
                 R.string.set_square_covers,
                 R.string.set_key_square_covers,
                 false,
+            ),
+            LiteSetting.Choice(
+                R.string.set_app_icon,
+                R.string.set_key_app_icon,
+                AppIcon.entries.map { getString(it.nameRes) },
+                AppIcon.entries.map { it.id },
+                AppIcon.SHELF.id,
             ),
             LiteSetting.Section(R.string.lbl_albums),
             toggle(

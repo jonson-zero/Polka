@@ -261,6 +261,9 @@
     <string name="lbl_shuffle_albums">Альбомы вперемешку</string>
     <string name="set_block_kde_connect_play">Не запускать по команде KDE Connect</string>
     <string name="set_start_tab">Вкладка при запуске</string>
+    <string name="set_app_icon">Иконка приложения</string>
+    <string name="set_app_icon_shelf">Полка</string>
+    <string name="set_app_icon_note">Нота</string>
     <string name="set_album_tiles">Показывать альбомы плитками</string>
     <string name="set_album_tile_columns">Плиток в ряду</string>
     <string name="set_album_tile_spacing">Отступы между плитками</string>

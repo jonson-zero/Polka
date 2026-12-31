@@ -386,6 +386,9 @@
     <string name="lbl_shuffle_albums">Shuffle albums</string>
     <string name="set_block_kde_connect_play">Ignore play requests from KDE Connect</string>
     <string name="set_start_tab">Start tab</string>
+    <string name="set_app_icon">App icon</string>
+    <string name="set_app_icon_shelf">Shelf</string>
+    <string name="set_app_icon_note">Note</string>
     <string name="set_album_tiles">Show albums as tiles</string>
     <string name="set_album_tile_columns">Tiles per row</string>
     <string name="set_album_tile_spacing">Tile spacing</string>
