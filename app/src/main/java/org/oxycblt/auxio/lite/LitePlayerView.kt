@@ -58,7 +58,7 @@ internal class LitePlayerView(
 
         fun onRate(song: Song)
 
-        fun onShuffle()
+        fun onShuffleMenu()
 
         fun onSongMenu(song: Song)
     }
@@ -208,7 +208,11 @@ internal class LitePlayerView(
         playPause.setPadding(0, dp(8), 0, dp(8))
         previous.setImageResource(R.drawable.ic_skip_prev_40)
         next.setImageResource(R.drawable.ic_skip_next_40)
-        shuffle.setOnClickListener { listener.onShuffle() }
+        shuffle.setOnClickListener { playbackManager.shuffled(!playbackManager.isShuffled) }
+        shuffle.setOnLongClickListener {
+            listener.onShuffleMenu()
+            true
+        }
         previous.setOnClickListener { playbackManager.prev() }
         previous.setOnLongClickListener {
             playbackManager.prevAlbum()

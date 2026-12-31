@@ -107,19 +107,14 @@ internal class LiteDialogs(
 
     fun showQueueShuffleMenu() {
         val hasAlbums = playbackManager.queue.distinctBy { it.album.uid }.size > 1
-        val actions =
+        showMenu(
+            context.getString(R.string.lbl_shuffle),
             listOfNotNull(
-                Action(R.string.lbl_shuffle_none) { playbackManager.shuffled(false) }
-                    .takeIf { playbackManager.isShuffled },
                 Action(R.string.lbl_shuffle_songs) { playbackManager.shuffled(true) },
                 Action(R.string.lbl_shuffle_albums) { playbackManager.shuffleAlbums() }
                     .takeIf { hasAlbums },
-            )
-        if (actions.size == 1) {
-            actions.first().run()
-        } else {
-            showMenu(context.getString(R.string.lbl_shuffle), actions)
-        }
+            ),
+        )
     }
 
     fun showSongMenu(song: Song, parent: MusicParent? = null, isPlayer: Boolean = false) {

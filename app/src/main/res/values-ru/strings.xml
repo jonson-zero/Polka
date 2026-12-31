@@ -359,7 +359,6 @@
     <string name="err_share_too_large">Размер превышает допустимый для отправки</string>
     <string name="err_share_failed">Не удалось отправить</string>
     <string name="lbl_random">Случайно</string>
-    <string name="lbl_shuffle_none">По порядку</string>
     <string name="lbl_shuffle_songs">Треки вперемешку</string>
     <string name="lbl_shuffle_albums">Альбомы вперемешку</string>
     <string name="set_block_kde_connect_play">Не запускать по команде KDE Connect</string>

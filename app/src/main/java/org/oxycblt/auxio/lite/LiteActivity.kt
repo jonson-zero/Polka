@@ -1318,7 +1318,7 @@ class LiteActivity :
 
         override fun onRate(song: Song) = dialogs.rate(song)
 
-        override fun onShuffle() = dialogs.showQueueShuffleMenu()
+        override fun onShuffleMenu() = dialogs.showQueueShuffleMenu()
 
         override fun onSongMenu(song: Song) = dialogs.showSongMenu(song, isPlayer = true)
 
@@ -1427,6 +1427,7 @@ class LiteActivity :
                     } ?: commandFactory.songFromAlbum(song, shuffle)
                 }
             play(command)
+            if (playbackManager.currentSong != null) showPlayer(true)
         }
     }
 
@@ -1656,7 +1657,7 @@ class LiteActivity :
                     ActionMode.NEXT -> playbackManager.next()
                     ActionMode.REPEAT ->
                         playbackManager.repeatMode(playbackManager.repeatMode.increment())
-                    ActionMode.SHUFFLE -> dialogs.showQueueShuffleMenu()
+                    ActionMode.SHUFFLE -> playbackManager.shuffled(!playbackManager.isShuffled)
                 }
             }
             if (actionMode == ActionMode.NEXT) {
