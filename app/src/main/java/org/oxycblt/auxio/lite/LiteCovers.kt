@@ -67,11 +67,14 @@ class LiteCovers(
     fun cached(cover: Cover, size: Int): Bitmap? = memory.get(key(cover, size))
 
     fun load(cover: Cover, size: Int, onLoaded: (Bitmap) -> Unit): Job = scope.launch {
-        val bitmap = withContext(dispatcher) { read(cover, size) ?: create(cover, size) }
-        if (bitmap != null) {
-            memory.put(key(cover, size), bitmap)
-            onLoaded(bitmap)
-        }
+        val bitmap =
+            withContext(dispatcher) {
+                cached(cover, size)
+                    ?: (read(cover, size) ?: create(cover, size))?.also {
+                        memory.put(key(cover, size), it)
+                    }
+            }
+        if (bitmap != null) onLoaded(bitmap)
     }
 
     suspend fun prepare(covers: List<Cover>, size: Int) =

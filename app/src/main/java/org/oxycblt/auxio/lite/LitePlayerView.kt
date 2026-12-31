@@ -22,6 +22,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -31,6 +32,7 @@ import android.widget.SeekBar
 import kotlin.math.min
 import kotlinx.coroutines.Job
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.image.mainCover
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.formatDurationMs
@@ -154,7 +156,9 @@ internal class LitePlayerView(
                 addView(text, MATCH, WRAP)
             }
             album.setPadding(space, dp(3), 0, dp(3))
-            rating.setPadding(space, dp(10), space, dp(10))
+            rating.gravity = Gravity.CENTER_VERTICAL
+            rating.compoundDrawablePadding = dp(6)
+            rating.setPadding(space, dp(12), space, dp(12))
             val albumRow =
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
@@ -181,11 +185,20 @@ internal class LitePlayerView(
             val queue =
                 context.text(15f, LiteStyle.text).apply {
                     setText(R.string.lbl_queue)
-                    gravity = Gravity.CENTER
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    val handle =
+                        GradientDrawable().apply {
+                            setSize(dp(32), dp(4))
+                            cornerRadius = dp(2).toFloat()
+                            setColor(LiteStyle.textDim)
+                        }
+                    setCompoundDrawablesWithIntrinsicBounds(null, handle, null, null)
+                    compoundDrawablePadding = dp(8)
+                    setPadding(0, dp(10), 0, dp(10))
                     addTouchFeedback()
                     setOnClickListener { listener.onOpenQueue() }
                 }
-            addView(queue, MATCH, dp(52))
+            addView(queue, MATCH, WRAP)
         }
 
     private fun setUpControls() {
@@ -246,7 +259,7 @@ internal class LitePlayerView(
     fun update() {
         val song = playbackManager.currentSong
         if (song != null && song != this.song) {
-            val isSameCover = song.cover != null && song.cover == this.song?.cover
+            val isSameCover = song.mainCover != null && song.mainCover == this.song?.mainCover
             this.song = song
             title.text = song.name.resolve(context)
             artist.text = song.artists.resolveNames(context)
@@ -267,9 +280,18 @@ internal class LitePlayerView(
     }
 
     fun updateRating() {
-        val text = song?.let(ratings::text).orEmpty()
-        rating.text = text.ifEmpty { context.getString(R.string.def_rating) }
-        rating.contentDescription = "${context.getString(R.string.lbl_rate)} $text"
+        val value = song?.let(ratings::value).orEmpty()
+        val color = if (value.isEmpty()) LiteStyle.text else LiteStyle.accent
+        rating.text = value
+        rating.setTextColor(color)
+        rating.compoundDrawableTintList = ColorStateList.valueOf(color)
+        rating.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            0,
+            0,
+            if (value.isEmpty()) R.drawable.ic_star_off_24 else R.drawable.ic_star_on_24,
+            0,
+        )
+        rating.contentDescription = "${context.getString(R.string.lbl_rate)} $value"
     }
 
     fun updateRepeatMode() {
@@ -303,7 +325,7 @@ internal class LitePlayerView(
 
     private fun updateCover(song: Song) {
         coverJob?.cancel()
-        val songCover = song.cover
+        val songCover = song.mainCover
         val cached = songCover?.let {
             covers.cached(it, coverSize) ?: covers.cached(it, covers.tileSize)
         }
@@ -315,8 +337,9 @@ internal class LitePlayerView(
 
     private fun prepareNextCover() {
         nextCoverJob?.cancel()
-        val nextCover = playbackManager.queue.getOrNull(playbackManager.index + 1)?.cover ?: return
-        if (nextCover != song?.cover && covers.cached(nextCover, coverSize) == null) {
+        val nextCover =
+            playbackManager.queue.getOrNull(playbackManager.index + 1)?.mainCover ?: return
+        if (nextCover != song?.mainCover && covers.cached(nextCover, coverSize) == null) {
             nextCoverJob = covers.load(nextCover, coverSize) {}
         }
     }

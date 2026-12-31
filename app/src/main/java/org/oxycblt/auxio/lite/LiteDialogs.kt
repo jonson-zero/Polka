@@ -50,14 +50,20 @@ import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
 
 internal class LiteRatings(context: Context, private val repository: RatingsRepository) {
-    private val texts =
+    private val values =
         NumberFormat.getInstance().let { format ->
-            List(MAX_RATING + 1) {
-                if (it == 0) "" else context.getString(R.string.fmt_rating, format.format(it / 2.0))
-            }
+            List(MAX_RATING + 1) { if (it == 0) "" else format.format(it / 2.0) }
         }
+    private val texts = values.map {
+        if (it.isEmpty()) "" else context.getString(R.string.fmt_rating, it)
+    }
 
-    fun text(song: Song) = texts[(repository.ratings.value[song.uid] ?: 0).coerceIn(0, MAX_RATING)]
+    fun value(song: Song) = values[index(song)]
+
+    fun text(song: Song) = texts[index(song)]
+
+    private fun index(song: Song) =
+        (repository.ratings.value[song.uid] ?: 0).coerceIn(0, MAX_RATING)
 
     private companion object {
         const val MAX_RATING = 10

@@ -37,6 +37,8 @@ import timber.log.Timber as L
 interface HomeSettings : Settings<HomeSettings.Listener> {
     /** The tabs to show in the home UI. */
     var homeTabs: Array<Tab>
+    /** The tab to show when the app is opened. May not be a part of [homeTabs]. */
+    val startTab: MusicType
     /** Whether to hide artists considered "collaborators" from the home UI. */
     val shouldHideCollaborators: Boolean
     val albumTiles: Boolean
@@ -72,6 +74,15 @@ class HomeSettingsImpl @Inject constructor(@ApplicationContext context: Context)
             }
         }
 
+    override val startTab: MusicType
+        get() =
+            MusicType.fromIntCode(
+                sharedPreferences.getInt(
+                    getString(R.string.set_key_start_tab),
+                    MusicType.ALBUMS.intCode,
+                ),
+            ) ?: MusicType.ALBUMS
+
     override val shouldHideCollaborators: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_hide_collaborators), false)
 
@@ -81,7 +92,7 @@ class HomeSettingsImpl @Inject constructor(@ApplicationContext context: Context)
     override val albumTileColumns: Int
         get() =
             sharedPreferences
-                .getInt(getString(R.string.set_key_album_tile_columns), 2)
+                .getInt(getString(R.string.set_key_album_tile_columns), 3)
                 .coerceAtLeast(1)
 
     override val albumTileSpacing: Int

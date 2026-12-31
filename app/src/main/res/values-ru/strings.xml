@@ -361,6 +361,7 @@
     <string name="lbl_random">Случайно</string>
     <string name="lbl_shuffle_albums">Перемешать альбомы</string>
     <string name="set_block_kde_connect_play">Не запускать по команде KDE Connect</string>
+    <string name="set_start_tab">Вкладка при запуске</string>
     <string name="set_album_tiles">Показывать альбомы плитками</string>
     <string name="set_album_tile_columns">Плиток в ряду</string>
     <string name="set_album_tile_spacing">Отступы между плитками</string>

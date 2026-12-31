@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Job
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.image.mainCover
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.resolve
@@ -121,7 +122,7 @@ internal class LiteRowFactory(
         return LiteRow.Item(
             song.name.resolve(context),
             "$artists · $album",
-            song.cover,
+            song.mainCover,
             song,
             isMovable = parent is Playlist,
             onMore = { listener.onSongMenu(song, parent) },
@@ -175,9 +176,6 @@ internal fun ListSettings.songsOf(parent: MusicParent): List<Song> =
         is Playlist -> parent.songs
         else -> genreSongSort.songs(parent.songs)
     }
-
-internal val Album.mainCover: Cover?
-    get() = covers.covers.groupBy { it.id }.maxByOrNull { it.value.size }?.value?.firstOrNull()
 
 @SuppressLint("ViewConstructor", "NotifyDataSetChanged")
 internal class LiteRowList(

@@ -65,6 +65,7 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.home.HomeSettings
 import org.oxycblt.auxio.home.tabs.Tab
 import org.oxycblt.auxio.image.ImageSettings
+import org.oxycblt.auxio.image.mainCover
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.music.IndexingState
@@ -384,8 +385,8 @@ class LiteActivity :
 
         restoredAlbum = savedInstanceState?.getString(KEY_ALBUM)
         restoredParent = savedInstanceState?.getString(KEY_PARENT)
-        val restoredTab = savedInstanceState?.getString(KEY_TAB)
-        showTab((pages.find { it.type.name == restoredTab } ?: pages.first()).type)
+        val startTab = savedInstanceState?.getString(KEY_TAB) ?: homeSettings.startTab.name
+        showTab((pages.find { it.type.name == startTab } ?: pages.first()).type)
         savedInstanceState
             ?.getInt(KEY_SETTINGS, -1)
             ?.takeIf { it >= 0 }
@@ -818,7 +819,13 @@ class LiteActivity :
         fun toggle(title: Int, key: Int, default: Boolean, summary: Int? = null) =
             LiteSetting.Toggle(title, key, default, summary)
         fun choice(title: Int, key: Int, entries: Int, values: Int, default: Int) =
-            LiteSetting.Choice(title, key, entries, values, resources.getInteger(default))
+            LiteSetting.Choice(
+                title,
+                key,
+                resources.getStringArray(entries).toList(),
+                resources.getIntArray(values).toList(),
+                resources.getInteger(default),
+            )
         fun dialog(title: Int, dialog: SettingsDialog, summary: () -> String = { "" }) =
             LiteSetting.Action(title, summary) { openDialog(dialog) }
         return listOf(
@@ -843,6 +850,13 @@ class LiteActivity :
                     getString(it.type.nameRes)
                 }
             },
+            LiteSetting.Choice(
+                R.string.set_start_tab,
+                R.string.set_key_start_tab,
+                pages.map { getString(it.type.nameRes) },
+                pages.map { it.type.intCode },
+                MusicType.ALBUMS.intCode,
+            ),
             toggle(
                 R.string.set_round_mode,
                 R.string.set_key_round_mode,
@@ -1459,6 +1473,8 @@ class LiteActivity :
     }
 
     private inner class SongHolder(val view: SongRowView) : RecyclerView.ViewHolder(view) {
+        private val coverSize = view.dp(LiteRowList.ROW_COVER_SIZE_DP)
+        private var job: Job? = null
         var song: Song? = null
 
         init {
@@ -1474,12 +1490,19 @@ class LiteActivity :
 
         fun bind(song: Song, isCurrent: Boolean) {
             this.song = song
+            job?.cancel()
+            val cover = song.mainCover
+            val cached = cover?.let { covers.cached(it, coverSize) }
             view.bind(
                 song.track?.toString() ?: "",
                 song.name.resolve(view.context),
                 "${ratings.text(song)}   ${song.durationMs.formatDurationMs(false)}",
+                cached ?: cover?.let { covers.cached(it, tileSize) },
                 isCurrent,
             )
+            if (cached == null && cover != null) {
+                job = covers.load(cover, coverSize, view::setCover)
+            }
         }
     }
 
@@ -1565,7 +1588,7 @@ class LiteActivity :
             if (viewType == TYPE_HEADER) {
                 HeaderHolder(LinearLayout(parent.context))
             } else {
-                SongHolder(SongRowView(parent.context))
+                SongHolder(SongRowView(parent.context, parent.dp(LiteRowList.ROW_COVER_SIZE_DP)))
             }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -1661,13 +1684,13 @@ class LiteActivity :
         fun setSong(song: Song?) {
             isVisible = song != null
             if (song == null || song == this.song) return
-            val isSameCover = song.cover != null && song.cover == this.song?.cover
+            val isSameCover = song.mainCover != null && song.mainCover == this.song?.mainCover
             this.song = song
             title.text = song.name.resolve(context)
             artist.text = song.artists.resolveNames(context)
             if (isSameCover) return
             job?.cancel()
-            val songCover = song.cover
+            val songCover = song.mainCover
             cover.setCover(songCover?.let { covers.cached(it, coverSize) })
             if (songCover != null) {
                 job = covers.load(songCover, coverSize, cover::setCover)

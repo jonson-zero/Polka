@@ -502,6 +502,7 @@
     <string name="lbl_random">Random</string>
     <string name="lbl_shuffle_albums">Shuffle albums</string>
     <string name="set_block_kde_connect_play">Ignore play requests from KDE Connect</string>
+    <string name="set_start_tab">Start tab</string>
     <string name="set_album_tiles">Show albums as tiles</string>
     <string name="set_album_tile_columns">Tiles per row</string>
     <string name="set_album_tile_spacing">Tile spacing</string>
@@ -515,7 +516,6 @@
     <string name="lng_ratings_folder_set">Ratings folder set</string>
     <string name="err_ratings_file">Ratings file is not available. Ratings are kept in the app.</string>
     <string name="fmt_rating" translatable="false">★ %s</string>
-    <string name="def_rating" translatable="false">☆</string>
     <string name="lbl_close_player">Close player</string>
     <string name="lbl_close_queue">Close queue</string>
     <string name="lbl_close_search">Close search</string>

@@ -29,6 +29,7 @@ import androidx.media.utils.MediaConstants
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.CoverProvider
+import org.oxycblt.auxio.image.mainCover
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.formatDurationDs
@@ -134,7 +135,7 @@ fun Song.toMediaDescription(context: Context, vararg sugar: Sugar): MediaDescrip
         .setTitle(name.resolve(context))
         .setSubtitle(artists.resolveNames(context))
         .setDescription(album.name.resolve(context))
-        .setIconUri(cover?.let { Uri.withAppendedPath(CoverProvider.CONTENT_URI, it.id) })
+        .setIconUri(mainCover?.let { Uri.withAppendedPath(CoverProvider.CONTENT_URI, it.id) })
         .setMediaUri(uri)
         .setExtras(extras)
         .build()

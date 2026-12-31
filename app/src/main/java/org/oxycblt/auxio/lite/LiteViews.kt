@@ -331,12 +331,14 @@ internal abstract class SwipeLayout(context: Context) : FrameLayout(context) {
     }
 }
 
-internal class SongRowView(context: Context) : View(context) {
+internal class SongRowView(context: Context, private val coverSize: Int) : View(context) {
+    private val cover = CoverPainter(context)
     private val titlePaint = context.textPaint(16f, LiteStyle.text)
     private val dimPaint = context.textPaint(13f, LiteStyle.textDim)
-    private val rowHeight = maxOf(context.dp(56), titlePaint.lineHeight * 2).toInt()
+    private val rowHeight = maxOf(coverSize + context.dp(12), titlePaint.lineHeight * 2).toInt()
     private val inset = context.dp(16)
-    private val titleStart = context.dp(56)
+    private val coverStart = inset + dimPaint.measureText("000") + context.dp(6)
+    private val titleStart = coverStart + coverSize + context.dp(12)
     private var number = ""
     private var title = ""
     private var duration = ""
@@ -346,13 +348,25 @@ internal class SongRowView(context: Context) : View(context) {
         addTouchFeedback()
     }
 
-    fun bind(number: String, title: String, duration: String, isCurrent: Boolean) {
+    fun bind(
+        number: String,
+        title: String,
+        duration: String,
+        bitmap: Bitmap?,
+        isCurrent: Boolean,
+    ) {
         this.number = number
         this.title = title
         this.duration = duration
         contentDescription = title
         titlePaint.color = if (isCurrent) LiteStyle.accent else LiteStyle.text
+        cover.bitmap = bitmap
         ellipsize()
+        invalidate()
+    }
+
+    fun setCover(bitmap: Bitmap?) {
+        cover.bitmap = bitmap
         invalidate()
     }
 
@@ -372,6 +386,7 @@ internal class SongRowView(context: Context) : View(context) {
         val titleY = center - (titlePaint.ascent() + titlePaint.descent()) / 2
         val dimY = center - (dimPaint.ascent() + dimPaint.descent()) / 2
         canvas.drawText(number, inset, dimY, dimPaint)
+        cover.draw(canvas, coverStart, (height - coverSize) / 2f, coverSize.toFloat())
         canvas.drawText(shownTitle, 0, shownTitle.length, titleStart, titleY, titlePaint)
         canvas.drawText(duration, width - inset - dimPaint.measureText(duration), dimY, dimPaint)
     }

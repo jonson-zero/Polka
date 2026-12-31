@@ -43,8 +43,8 @@ internal sealed interface LiteSetting {
     class Choice(
         val title: Int,
         val key: Int,
-        val entries: Int,
-        val values: Int,
+        val entries: List<String>,
+        val values: List<Int>,
         val default: Int,
     ) : LiteSetting
 
@@ -107,19 +107,18 @@ internal class LiteSettingsView(
     private fun LiteSetting.Toggle.isOn() = prefs.getBoolean(context.getString(key), default)
 
     private fun LiteSetting.Choice.selected() =
-        resources
-            .getIntArray(values)
-            .indexOf(prefs.getInt(context.getString(key), default))
-            .takeIf { it >= 0 } ?: resources.getIntArray(values).indexOf(default)
+        values.indexOf(prefs.getInt(context.getString(key), default)).takeIf { it >= 0 }
+            ?: values.indexOf(default).coerceAtLeast(0)
 
     private fun choose(setting: LiteSetting.Choice) {
         AlertDialog.Builder(context)
             .setTitle(setting.title)
-            .setSingleChoiceItems(setting.entries, setting.selected()) { dialog, which ->
+            .setSingleChoiceItems(setting.entries.toTypedArray(), setting.selected()) {
+                dialog,
+                which ->
                 dialog.dismiss()
                 if (which != setting.selected()) {
-                    val value = resources.getIntArray(setting.values)[which]
-                    prefs.edit { putInt(context.getString(setting.key), value) }
+                    prefs.edit { putInt(context.getString(setting.key), setting.values[which]) }
                     refresh()
                     listener.onSettingChanged(setting.key)
                 }
@@ -170,8 +169,7 @@ internal class LiteSettingsView(
                 }
                 is LiteSetting.Choice -> {
                     title.setText(setting.title)
-                    summary.text =
-                        resources.getStringArray(setting.entries).getOrNull(setting.selected())
+                    summary.text = setting.entries.getOrNull(setting.selected())
                 }
                 is LiteSetting.Action -> {
                     title.setText(setting.title)

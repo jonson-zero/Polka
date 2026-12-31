@@ -19,7 +19,6 @@
 package org.oxycblt.auxio.lite
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import androidx.appcompat.app.AppCompatDelegate
@@ -27,8 +26,6 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.google.android.material.R as MR
 import org.oxycblt.auxio.R
-import org.oxycblt.auxio.home.tabs.Tab
-import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.util.isNight
 
@@ -108,25 +105,7 @@ internal fun setInitialStyle(context: Context) {
         putInt(context.getString(R.string.set_key_theme), AppCompatDelegate.MODE_NIGHT_YES)
         putBoolean(context.getString(R.string.set_key_black_theme), true)
         putBoolean(context.getString(R.string.set_key_square_covers), true)
-        setInitialTabs(context, prefs)
     }
-}
-
-private fun SharedPreferences.Editor.setInitialTabs(context: Context, prefs: SharedPreferences) {
-    val key = context.getString(R.string.set_key_home_tabs)
-    if (prefs.getInt(key, Tab.SEQUENCE_DEFAULT) != Tab.SEQUENCE_DEFAULT) return
-    putInt(
-        key,
-        Tab.toIntCode(
-            arrayOf(
-                Tab.Visible(MusicType.ALBUMS),
-                Tab.Visible(MusicType.ARTISTS),
-                Tab.Visible(MusicType.PLAYLISTS),
-                Tab.Invisible(MusicType.SONGS),
-                Tab.Invisible(MusicType.GENRES),
-            ),
-        ),
-    )
 }
 
 private const val KEY_INITIAL_STYLE = "polka_initial_style"

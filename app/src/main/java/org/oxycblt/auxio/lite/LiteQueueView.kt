@@ -32,6 +32,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Job
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.image.mainCover
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
@@ -196,7 +197,7 @@ internal class LiteQueueView(
 
         fun bind(song: Song, isCurrent: Boolean) {
             job?.cancel()
-            val cover = song.cover
+            val cover = song.mainCover
             val cached = cover?.let { covers.cached(it, coverSize) }
             view.bind(
                 song.name.resolve(view.context),
