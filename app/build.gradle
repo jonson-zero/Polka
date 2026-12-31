@@ -15,8 +15,8 @@ android {
 
     defaultConfig {
         applicationId "io.github.jonson_zero.polka"
-        versionName "4.1.5"
-        versionCode 75
+        versionName "1.0.0"
+        versionCode 76
 
         minSdk min_sdk
         // randomly flickers between deprecated and required depending on what mood my gradle is in
