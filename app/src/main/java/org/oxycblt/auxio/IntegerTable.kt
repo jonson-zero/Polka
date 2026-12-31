@@ -59,7 +59,7 @@ object IntegerTable {
     const val PLAYBACK_NOTIFICATION_CODE = 0xA0A0
     /** "Music loading" notification code */
     const val INDEXER_NOTIFICATION_CODE = 0xA0A1
-    /** MainActivity Intent request code */
+    /** LiteActivity Intent request code */
     const val REQUEST_CODE = 0xA0C0
     /** Activity AuxioService Start ID */
     const val START_ID_ACTIVITY = 0xA050
@@ -153,4 +153,7 @@ object IntegerTable {
     const val FILTER_MODE_INCLUDE = 0xA129
     /** LocationMode.FileSystem */
     const val FILTER_MODE_EXCLUDE = 0xA12A
+    /** Sort.Mode.Random */
+    const val SORT_RANDOM = 0xA12B
+    const val AUDIO_DECODER_VENDOR = 0xA12D
 }

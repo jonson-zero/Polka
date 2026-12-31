@@ -177,6 +177,11 @@ interface PlaybackStateManager {
      */
     fun removeQueueItem(at: Int)
 
+    /** @return False if the queue has no other albums. */
+    fun skipAlbum(): Boolean
+
+    fun clearQueue()
+
     /**
      * (Re)shuffle or (Re)order this instance.
      *
@@ -520,6 +525,28 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         val stateHolder = stateHolder ?: return
         L.d("Removing item at $at")
         stateHolder.remove(at, StateAck.Remove(at))
+    }
+
+    @Synchronized
+    override fun skipAlbum(): Boolean {
+        val stateHolder = stateHolder ?: return false
+        val album = currentSong?.album ?: return false
+        val (skipped, rest) = queue.indices.partition { queue[it].album.uid == album.uid }
+        val target = rest.firstOrNull { it > index } ?: rest.firstOrNull() ?: return false
+        L.d("Skipping ${skipped.size} songs of $album")
+        // Move off of the album first so that removing it never interrupts the new song.
+        stateHolder.goto(target)
+        stateHolder.removeAll(skipped, StateAck.QueueReordered)
+        return true
+    }
+
+    @Synchronized
+    override fun clearQueue() {
+        val stateHolder = stateHolder ?: return
+        val others = queue.indices.filter { it != index }
+        if (others.isEmpty()) return
+        L.d("Clearing ${others.size} songs from the queue")
+        stateHolder.removeAll(others, StateAck.QueueReordered)
     }
 
     @Synchronized

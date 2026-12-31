@@ -27,7 +27,12 @@ import org.oxycblt.musikr.cache.Cache
 import org.oxycblt.musikr.cache.CacheResult
 import org.oxycblt.musikr.cache.CachedFile
 import org.oxycblt.musikr.cache.MutableCache
+import org.oxycblt.musikr.fs.AddedMs
+import org.oxycblt.musikr.fs.Components
 import org.oxycblt.musikr.fs.File
+import org.oxycblt.musikr.fs.Path
+import org.oxycblt.musikr.fs.Volume
+import org.oxycblt.musikr.fs.path.VolumeManager
 import org.oxycblt.musikr.metadata.Properties
 import org.oxycblt.musikr.tag.parse.ParsedTags
 
@@ -36,15 +41,63 @@ import org.oxycblt.musikr.tag.parse.ParsedTags
  *
  * Create an instance with [from].
  */
-class DBCache private constructor(private val readDao: CacheReadDao) : Cache {
+class DBCache
+private constructor(
+    private val readDao: CacheReadDao,
+    private val volumeManager: VolumeManager?,
+) : Cache {
     private var mapping: Map<Uri, CachedFileData>? = null
     private val mappingLock = Mutex()
 
-    override suspend fun read(file: File): CacheResult {
-        val currentMapping = mappingLock.withLock {
-            mapping ?: readDao.selectAllSongs().associateBy { it.uri }.also { mapping = it }
+    private suspend fun mapping() = mappingLock.withLock {
+        mapping ?: readDao.selectAllSongs().associateBy { it.uri }.also { mapping = it }
+    }
+
+    internal suspend fun invalidate() = mappingLock.withLock { mapping = null }
+
+    internal suspend fun isFileOutdated(file: File): Boolean {
+        val row = mapping()[file.uri] ?: return false
+        return row.volume != file.path.volume.toKey() ||
+            row.path != file.path.components.unixString ||
+            row.size != file.size ||
+            row.fileMimeType != file.mimeType
+    }
+
+    override suspend fun files(): List<File>? {
+        val volumeManager = volumeManager ?: return null
+        val rows = mapping().values.filter { it.mimeType != null }
+        val volumes =
+            (volumeManager.getVolumes() + volumeManager.getInternalVolume()).associateBy {
+                it.toKey()
+            }
+        val files = ArrayList<File>(rows.size)
+        for (row in rows) {
+            // A row from an older version makes the list incomplete.
+            val key = row.volume ?: return null
+            val path = row.path ?: return null
+            // Volumes can be missing if an SD card was removed, no reason to give up over that.
+            val volume = volumes[key] ?: volumeFromKey(key) ?: continue
+            files.add(
+                File(
+                    uri = row.uri,
+                    path = Path(volume, Components.parseUnix(path)),
+                    addedMs = CachedAddedMs(row.addedMs),
+                    modifiedMs = row.modifiedMs,
+                    mimeType = row.fileMimeType ?: return null,
+                    size = row.size ?: return null,
+                    parent = null,
+                ),
+            )
         }
-        val dbSong = currentMapping[file.uri] ?: return CacheResult.Miss(file)
+        return files
+    }
+
+    private class CachedAddedMs(private val addedMs: Long) : AddedMs {
+        override suspend fun resolve() = addedMs
+    }
+
+    override suspend fun read(file: File): CacheResult {
+        val dbSong = mapping()[file.uri] ?: return CacheResult.Miss(file)
         if (dbSong.modifiedMs != file.modifiedMs) {
             return CacheResult.Stale(file, dbSong.addedMs)
         }
@@ -100,11 +153,13 @@ class DBCache private constructor(private val readDao: CacheReadDao) : Cache {
          * @param context The context to use to create the Room database.
          * @return A new instance of [DBCache].
          */
-        fun from(context: Context) = from(CacheDatabase.from(context))
+        fun from(context: Context) = from(CacheDatabase.from(context), VolumeManager.from(context))
 
-        internal fun from(db: CacheDatabase) = DBCache(db.readDao())
+        internal fun from(db: CacheDatabase, volumeManager: VolumeManager) =
+            DBCache(db.readDao(), volumeManager)
 
-        internal fun from(readDao: CacheReadDao) = DBCache(readDao)
+        internal fun from(readDao: CacheReadDao, volumeManager: VolumeManager? = null) =
+            DBCache(readDao, volumeManager)
     }
 }
 
@@ -118,6 +173,8 @@ private constructor(private val inner: DBCache, private val writeDao: CacheWrite
     MutableCache {
     override suspend fun read(file: File) = inner.read(file)
 
+    override suspend fun files() = inner.files()
+
     override suspend fun write(cachedFile: CachedFile) {
         writeDao.updateSong(cachedFile.toDbData())
     }
@@ -129,7 +186,10 @@ private constructor(private val inner: DBCache, private val writeDao: CacheWrite
     }
 
     override suspend fun cleanup(excluding: List<CachedFile>) {
+        // Cache hits are never written again, so bring their file information up to date here.
+        writeAll(excluding.filter { inner.isFileOutdated(it.file) })
         writeDao.deleteExcludingUris(excluding.mapTo(mutableSetOf()) { it.file.uri.toString() })
+        inner.invalidate()
     }
 
     companion object {
@@ -144,7 +204,7 @@ private constructor(private val inner: DBCache, private val writeDao: CacheWrite
          */
         fun from(context: Context): MutableDBCache {
             val db = CacheDatabase.from(context)
-            return MutableDBCache(DBCache.from(db), db.writeDao())
+            return MutableDBCache(DBCache.from(db, VolumeManager.from(context)), db.writeDao())
         }
 
         internal fun from(inner: DBCache, writeDao: CacheWriteDao) = MutableDBCache(inner, writeDao)
@@ -183,4 +243,27 @@ private fun CachedFile.toDbData() =
         replayGainTrackAdjustment = audio?.tags?.replayGainTrackAdjustment,
         replayGainAlbumAdjustment = audio?.tags?.replayGainAlbumAdjustment,
         coverId = audio?.coverId,
+        volume = file.path.volume.toKey(),
+        path = file.path.components.unixString,
+        size = file.size,
+        fileMimeType = file.mimeType,
     )
+
+private const val KEY_INTERNAL = "internal"
+private const val KEY_EXTERNAL = "external:"
+private const val KEY_THIRD_PARTY = "uri:"
+
+private fun Volume.toKey() =
+    when (this) {
+        is Volume.Internal -> KEY_INTERNAL
+        is Volume.External -> KEY_EXTERNAL + id
+        is Volume.ThirdParty -> KEY_THIRD_PARTY + uri
+    }
+
+/** Third-party volumes are not listed by the system, so they are rebuilt from the key alone. */
+private fun volumeFromKey(key: String) =
+    if (key.startsWith(KEY_THIRD_PARTY)) {
+        Volume.ThirdParty(Uri.parse(key.substring(KEY_THIRD_PARTY.length)))
+    } else {
+        null
+    }

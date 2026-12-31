@@ -19,14 +19,20 @@
 package org.oxycblt.musikr
 
 import android.content.Context
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import org.oxycblt.musikr.pipeline.EvaluateStep
 import org.oxycblt.musikr.pipeline.ExploreStep
 import org.oxycblt.musikr.pipeline.Explored
 import org.oxycblt.musikr.pipeline.ExtractStep
 import org.oxycblt.musikr.pipeline.Extracted
+import org.oxycblt.musikr.pipeline.KnownFS
+import org.oxycblt.musikr.pipeline.ReadOnlyCache
+import org.oxycblt.musikr.pipeline.memoized
 import org.oxycblt.musikr.util.merge
 import org.oxycblt.musikr.util.tryAsyncWith
 
@@ -64,13 +70,37 @@ interface Musikr {
          * @param interpretation The configuration to use for interpreting certain vague tags. This
          *   should be configured by the user, if possible.
          */
-        fun new(context: Context, config: Config): Musikr =
-            MusikrImpl(
+        fun new(context: Context, config: Config): Musikr {
+            val runConfig =
+                config.copy(
+                    storage = config.storage.copy(covers = config.storage.covers.memoized()),
+                )
+            return MusikrImpl(
                 config,
-                ExploreStep.from(context, config),
-                ExtractStep.from(context, config),
-                EvaluateStep.new(context, config, config.interpretation),
+                ExploreStep.from(context, runConfig),
+                ExtractStep.from(context, runConfig),
+                EvaluateStep.new(context, runConfig, runConfig.interpretation),
             )
+        }
+
+        /**
+         * Rebuild the library of the last completed [run] from the cache alone, without looking at
+         * the filesystem. The result may be outdated, so follow up with a normal [run].
+         *
+         * @return The library, or null if the cache is empty or cannot be used for this.
+         */
+        suspend fun restore(context: Context, config: Config): MutableLibrary? {
+            val files = config.storage.cache.files()
+            if (files.isNullOrEmpty()) {
+                return null
+            }
+            val restoreConfig =
+                config.copy(
+                    fs = KnownFS(files),
+                    storage = config.storage.copy(cache = ReadOnlyCache(config.storage.cache)),
+                )
+            return new(context, restoreConfig).run().library
+        }
     }
 }
 
@@ -114,16 +144,27 @@ private class MusikrImpl(
 ) : Musikr {
     override suspend fun run(onProgress: suspend (IndexingProgress) -> Unit) = coroutineScope {
         onProgress(IndexingProgress.Songs(0, 0))
-        var explored = 0
-        var loaded = 0
+        val explored = AtomicInteger()
+        val loaded = AtomicInteger()
+        // Large libraries would otherwise flood the main thread with an event for every song.
+        val lastProgress = AtomicLong()
+        suspend fun reportProgress() {
+            val now = System.nanoTime()
+            val last = lastProgress.get()
+            if (now - last >= PROGRESS_INTERVAL_NS && lastProgress.compareAndSet(last, now)) {
+                withContext(Dispatchers.Main) {
+                    onProgress(IndexingProgress.Songs(loaded.get(), explored.get()))
+                }
+            }
+        }
         val exploredChannel = Channel<Explored>(Channel.UNLIMITED)
         val exploredTask = exploreStep.explore(this, exploredChannel)
         val trackedExploredChannel = Channel<Explored>(Channel.UNLIMITED)
         val trackedExploredTask =
-            tryAsyncWith(trackedExploredChannel, Dispatchers.Main) {
+            tryAsyncWith(trackedExploredChannel, Dispatchers.Default) {
                 for (item in exploredChannel) {
-                    explored++
-                    onProgress(IndexingProgress.Songs(loaded, explored))
+                    explored.incrementAndGet()
+                    reportProgress()
                     trackedExploredChannel.send(item)
                 }
             }
@@ -131,17 +172,21 @@ private class MusikrImpl(
         val extractedTask = extractStep.extract(this, trackedExploredChannel, extractedChannel)
         val trackedExtractedChannel = Channel<Extracted>(Channel.UNLIMITED)
         val trackedExtractedTask =
-            tryAsyncWith(trackedExtractedChannel, Dispatchers.Main) {
+            tryAsyncWith(trackedExtractedChannel, Dispatchers.Default) {
                 for (item in extractedChannel) {
-                    loaded++
-                    onProgress(IndexingProgress.Songs(loaded, explored))
+                    loaded.incrementAndGet()
+                    reportProgress()
                     trackedExtractedChannel.send(item)
                 }
-                onProgress(IndexingProgress.Indeterminate)
+                withContext(Dispatchers.Main) { onProgress(IndexingProgress.Indeterminate) }
             }
         val library = evaluateStep.evaluate(trackedExtractedChannel)
         merge(exploredTask, extractedTask, trackedExploredTask, trackedExtractedTask).await()
         LibraryResultImpl(config, library)
+    }
+
+    private companion object {
+        const val PROGRESS_INTERVAL_NS = 100_000_000L
     }
 }
 

@@ -44,13 +44,13 @@
                 android:resource="@drawable/ic_auxio_24" />
 
         <activity
-            android:name=".MainActivity"
+            android:name=".lite.LiteActivity"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:label="@string/info_app_name"
             android:launchMode="singleTask"
             android:allowCrossUidActivitySwitchFromBelow="false"
-            android:roundIcon="@mipmap/ic_launcher"
-            android:windowSoftInputMode="adjustNothing">
+            android:windowSoftInputMode="adjustNothing"
+            android:theme="@style/Theme.Polka.Lite">
 
             <intent-filter>
                 <!-- Expose that we are a music player. -->
@@ -84,6 +84,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".lite.SettingsDialogActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Polka.Dialogs" />
 
         <!--
         Service handling music playback, system components, and state saving.

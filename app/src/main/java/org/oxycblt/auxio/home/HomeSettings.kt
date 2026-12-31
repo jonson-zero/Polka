@@ -39,6 +39,10 @@ interface HomeSettings : Settings<HomeSettings.Listener> {
     var homeTabs: Array<Tab>
     /** Whether to hide artists considered "collaborators" from the home UI. */
     val shouldHideCollaborators: Boolean
+    val albumTiles: Boolean
+    val albumTileColumns: Int
+    val albumTileSpacing: Int
+    val albumTileCaptions: Boolean
 
     interface Listener {
         /** Called when the [homeTabs] configuration changes. */
@@ -46,6 +50,8 @@ interface HomeSettings : Settings<HomeSettings.Listener> {
 
         /** Called when the [shouldHideCollaborators] configuration changes. */
         fun onHideCollaboratorsChanged() {}
+
+        fun onAlbumLayoutChanged() {}
     }
 }
 
@@ -68,6 +74,24 @@ class HomeSettingsImpl @Inject constructor(@ApplicationContext context: Context)
 
     override val shouldHideCollaborators: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_hide_collaborators), false)
+
+    override val albumTiles: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_album_tiles), true)
+
+    override val albumTileColumns: Int
+        get() =
+            sharedPreferences
+                .getInt(getString(R.string.set_key_album_tile_columns), 2)
+                .coerceAtLeast(1)
+
+    override val albumTileSpacing: Int
+        get() =
+            sharedPreferences
+                .getInt(getString(R.string.set_key_album_tile_spacing), 8)
+                .coerceAtLeast(0)
+
+    override val albumTileCaptions: Boolean
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_album_tile_captions), true)
 
     override fun migrate() {
         if (sharedPreferences.contains(OLD_KEY_LIB_TABS)) {
@@ -97,6 +121,13 @@ class HomeSettingsImpl @Inject constructor(@ApplicationContext context: Context)
             getString(R.string.set_key_hide_collaborators) -> {
                 L.d("Dispatching collaborator setting change")
                 listener.onHideCollaboratorsChanged()
+            }
+            getString(R.string.set_key_album_tiles),
+            getString(R.string.set_key_album_tile_columns),
+            getString(R.string.set_key_album_tile_spacing),
+            getString(R.string.set_key_album_tile_captions) -> {
+                L.d("Dispatching album layout setting change")
+                listener.onAlbumLayoutChanged()
             }
         }
     }

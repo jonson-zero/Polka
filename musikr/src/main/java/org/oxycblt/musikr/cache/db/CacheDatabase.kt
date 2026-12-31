@@ -32,11 +32,13 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import org.oxycblt.musikr.tag.Date
 import org.oxycblt.musikr.util.correctWhitespace
 import org.oxycblt.musikr.util.splitEscaped
 
-@Database(entities = [CachedFileData::class], version = 70, exportSchema = false)
+@Database(entities = [CachedFileData::class], version = 71, exportSchema = false)
 internal abstract class CacheDatabase : RoomDatabase() {
     abstract fun readDao(): CacheReadDao
 
@@ -49,8 +51,19 @@ internal abstract class CacheDatabase : RoomDatabase() {
                     CacheDatabase::class.java,
                     "music_cache.db",
                 )
+                .addMigrations(MIGRATION_70_71)
                 .fallbackToDestructiveMigration(true)
                 .build()
+
+        private val MIGRATION_70_71 =
+            object : Migration(70, 71) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE CachedFileData ADD COLUMN volume TEXT")
+                    db.execSQL("ALTER TABLE CachedFileData ADD COLUMN path TEXT")
+                    db.execSQL("ALTER TABLE CachedFileData ADD COLUMN size INTEGER")
+                    db.execSQL("ALTER TABLE CachedFileData ADD COLUMN fileMimeType TEXT")
+                }
+            }
     }
 }
 
@@ -111,6 +124,11 @@ internal data class CachedFileData(
     val replayGainTrackAdjustment: Float?,
     val replayGainAlbumAdjustment: Float?,
     val coverId: String?,
+    // File information, only null in rows that were written before it was tracked.
+    val volume: String?,
+    val path: String?,
+    val size: Long?,
+    val fileMimeType: String?,
 ) {
     object Converters {
         @TypeConverter

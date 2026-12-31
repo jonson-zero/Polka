@@ -63,6 +63,8 @@ interface PlaybackCommand {
 
         fun all(shuffle: ShuffleMode): PlaybackCommand?
 
+        fun shuffledAlbums(): PlaybackCommand?
+
         fun songs(songs: List<Song>, shuffle: ShuffleMode): PlaybackCommand?
 
         fun album(album: Album, shuffle: ShuffleMode): PlaybackCommand?
@@ -118,6 +120,16 @@ constructor(
         newCommand(song, playlist, playlist.songs, shuffle)
 
     override fun all(shuffle: ShuffleMode) = newCommand(null, shuffle)
+
+    override fun shuffledAlbums(): PlaybackCommand? {
+        val library = musicRepository.library ?: return null
+        val queue = library.albums.shuffled().flatMap { ALBUM_ORDER.songs(it.songs) }
+        if (queue.isEmpty()) {
+            return null
+        }
+        // The queue is already in the desired order, normal shuffling would mix up the songs.
+        return newCommand(null, null, queue, ShuffleMode.OFF)
+    }
 
     override fun songs(songs: List<Song>, shuffle: ShuffleMode) =
         newCommand(null, null, songs, shuffle)
@@ -193,4 +205,8 @@ constructor(
             ShuffleMode.OFF -> false
             ShuffleMode.IMPLICIT -> playbackSettings.keepShuffle && playbackManager.isShuffled
         }
+
+    private companion object {
+        val ALBUM_ORDER = Sort(Sort.Mode.ByTrack, Sort.Direction.ASCENDING)
+    }
 }

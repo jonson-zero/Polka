@@ -58,8 +58,10 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val pauseOnRepeat: Boolean
     /** Whether to maintain the play/pause state when skipping or editing the queue */
     val rememberPause: Boolean
+    val blockKdeConnectPlay: Boolean
     /** Whether to always exit when task is removed, even if playing. */
     val exitOnTaskRemoval: Boolean
+    val useVendorDecoders: Boolean
 
     interface Listener {
         /** Called when one of the ReplayGain configurations have changed. */
@@ -70,6 +72,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
 
         /** Called when [pauseOnRepeat] has changed. */
         fun onPauseOnRepeatChanged() {}
+
+        fun onDecoderChanged() {}
     }
 }
 
@@ -132,10 +136,19 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_repeat_pause), false)
 
     override val rememberPause: Boolean
-        get() = sharedPreferences.getBoolean(getString(R.string.set_key_remember_pause), false)
+        get() = sharedPreferences.getBoolean(getString(R.string.set_key_remember_pause), true)
+
+    override val blockKdeConnectPlay: Boolean
+        get() =
+            sharedPreferences.getBoolean(getString(R.string.set_key_block_kde_connect_play), true)
 
     override val exitOnTaskRemoval: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_task_exit), false)
+
+    override val useVendorDecoders: Boolean
+        get() =
+            sharedPreferences.getInt(getString(R.string.set_key_audio_decoder), Int.MIN_VALUE) ==
+                IntegerTable.AUDIO_DECODER_VENDOR
 
     override fun migrate() {
         // MusicMode was converted to PlaySong in 3.2.0
@@ -200,6 +213,10 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
             getString(R.string.set_key_repeat_pause) -> {
                 L.d("Dispatching pause on repeat change")
                 listener.onPauseOnRepeatChanged()
+            }
+            getString(R.string.set_key_audio_decoder) -> {
+                L.d("Dispatching decoder change")
+                listener.onDecoderChanged()
             }
         }
     }

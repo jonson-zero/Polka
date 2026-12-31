@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <set xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:duration="@integer/m3_sys_motion_duration_medium4"
+    android:duration="@integer/m3_sys_motion_duration_short3"
     android:interpolator="@interpolator/m3_sys_motion_easing_emphasized"
     tools:ignore="PrivateResource">
     <!-- Replacement for ugly default bottom sheet dialog transition -->

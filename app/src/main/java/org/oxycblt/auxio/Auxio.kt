@@ -27,6 +27,8 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import org.oxycblt.auxio.home.HomeSettings
 import org.oxycblt.auxio.image.ImageSettings
+import org.oxycblt.auxio.lite.LiteActivity
+import org.oxycblt.auxio.lite.setInitialStyle
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.util.CopyleftNoticeTree
@@ -48,8 +50,8 @@ class Auxio : Application() {
         super.onCreate()
         @Suppress("KotlinConstantConditions")
         if (
-            BuildConfig.APPLICATION_ID != "org.oxycblt.auxio" &&
-                BuildConfig.APPLICATION_ID != "org.oxycblt.auxio.debug"
+            BuildConfig.APPLICATION_ID != "io.github.jonson_zero.polka" &&
+                BuildConfig.APPLICATION_ID != "io.github.jonson_zero.polka.debug"
         ) {
             Timber.plant(CopyleftNoticeTree())
         } else if (BuildConfig.DEBUG) {
@@ -61,6 +63,7 @@ class Auxio : Application() {
         playbackSettings.migrate()
         uiSettings.migrate()
         homeSettings.migrate()
+        setInitialStyle(this)
         // Adding static shortcuts in a dynamic manner is better than declaring them
         // manually, as it will properly handle the difference between debug and release
         // Auxio instances.
@@ -73,7 +76,7 @@ class Auxio : Application() {
                     .setLongLabel(getString(R.string.lbl_shuffle_shortcut_long))
                     .setIcon(IconCompat.createWithResource(this, R.drawable.ic_shortcut_shuffle_24))
                     .setIntent(
-                        Intent(this, MainActivity::class.java)
+                        Intent(this, LiteActivity::class.java)
                             .setAction(INTENT_KEY_SHORTCUT_SHUFFLE),
                     )
                     .build(),

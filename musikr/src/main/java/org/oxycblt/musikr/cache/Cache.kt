@@ -41,6 +41,14 @@ interface Cache {
      * @return a [CacheResult] representing the result of the operation.
      */
     suspend fun read(file: File): CacheResult
+
+    /**
+     * List every audio [File] known to this cache, without touching the filesystem. The files may
+     * no longer exist or be out of date, and will not have a [File.parent].
+     *
+     * @return The files, or null if this cache cannot produce a complete list.
+     */
+    suspend fun files(): List<File>? = null
 }
 
 /**

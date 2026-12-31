@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.list.sort
 
+import kotlin.random.Random
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
 import org.oxycblt.musikr.Album
@@ -33,9 +34,10 @@ import org.oxycblt.musikr.Song
  *
  * @param mode A [Mode] dictating how to sort the list.
  * @param direction The [Direction] to sort in.
+ * @param seed The seed that determines the order when using [Mode.Random]. Unused otherwise.
  * @author Alexander Capehart (OxygenCobalt)
  */
-data class Sort(val mode: Mode, val direction: Direction) {
+data class Sort(val mode: Mode, val direction: Direction, val seed: Long = 0L) {
     /**
      * Sort a list of [Song]s.
      *
@@ -55,6 +57,14 @@ data class Sort(val mode: Mode, val direction: Direction) {
      * @return A new list of [Album]s sorted by this [Sort]'s configuration.
      */
     fun albums(albums: Collection<Album>): List<Album> {
+        if (mode is Mode.Random) {
+            // Give every album it's own key rather than shuffling the whole list, so that the
+            // order remains the same when albums are added or removed.
+            return albums
+                .map { it to Random(seed xor it.uid.toString().hashCode().toLong()).nextLong() }
+                .sortedBy { it.second }
+                .map { it.first }
+        }
         val mutable = albums.toMutableList()
         mode.sortAlbums(mutable, direction)
         return mutable
@@ -375,6 +385,12 @@ data class Sort(val mode: Mode, val direction: Direction) {
             }
         }
 
+        /** Only supported by albums. */
+        data object Random : Mode {
+            override val intCode = IntegerTable.SORT_RANDOM
+            override val stringRes = R.string.lbl_random
+        }
+
         companion object {
             fun fromIntCode(intCode: Int): Mode? =
                 when (intCode) {
@@ -387,6 +403,7 @@ data class Sort(val mode: Mode, val direction: Direction) {
                     ByDisc.intCode -> ByDisc
                     ByTrack.intCode -> ByTrack
                     ByDateAdded.intCode -> ByDateAdded
+                    Random.intCode -> Random
                     else -> null
                 }
         }

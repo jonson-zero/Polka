@@ -236,7 +236,7 @@
     <string name="set_accent">Color scheme</string>
     <string name="set_black_mode">Black theme</string>
     <string name="set_black_mode_desc">Use a pure black dark theme</string>
-    <string name="set_round_mode">Round mode</string>
+    <string name="set_round_mode">Rounded covers</string>
     <string name="set_round_mode_desc">Enable rounded corners on additional UI elements (requires album covers to be rounded)</string>
 
     <string name="set_personalize">Personalize</string>
@@ -245,7 +245,7 @@
     <string name="set_lib_tabs">Library tabs</string>
     <string name="set_lib_tabs_desc">Change visibility and order of library tabs</string>
     <!-- Skip to next (song) -->
-    <string name="set_bar_action">Custom playback bar action</string>
+    <string name="set_bar_action">Playback bar button</string>
     <string name="set_action_mode_next">Skip to next</string>
     <string name="set_action_mode_repeat">Repeat mode</string>
     <string name="set_behavior">Behavior</string>
@@ -259,14 +259,14 @@
     <string name="set_play_song_by_itself">Play song by itself</string>
     <string name="set_keep_shuffle">Remember shuffle</string>
     <string name="set_keep_shuffle_desc">Keep shuffle on when playing a new song</string>
-    <string name="set_task_exit">Always exit on close</string>
+    <string name="set_task_exit">Stop playback when the app is closed</string>
     <string name="set_task_exit_desc">Stop playback when removed from recents, even if playing</string>
 
     <string name="set_content">Content</string>
     <string name="set_content_desc">Control how music and images are loaded</string>
     <string name="set_music">Music</string>
     <string name="set_observing">Automatic reloading</string>
-    <string name="set_observing_desc">Reload the music library whenever it changes (requires persistent notification)</string>
+    <string name="set_observing_desc">Shows a permanent notification</string>
     <string name="set_saf_multithread">Multithread File Exploration</string>
     <string name="set_saf_multithread_desc">Can be faster, but may behave worse with some devices or 3rd-party app folders</string>
     <string name="set_exclude_non_music">Exclude non-music</string>
@@ -281,7 +281,7 @@
     <string name="set_separators_plus">Plus (+)</string>
     <string name="set_separators_and">Ampersand (&amp;)</string>
     <string name="set_separators_warning">Warning: Using this setting may result in some tags being incorrectly interpreted as having multiple values. You can resolve this by prefixing unwanted separator characters with a backslash (\\).</string>
-    <string name="set_intelligent_sorting">Intelligent sorting</string>
+    <string name="set_intelligent_sorting">Ignore articles when sorting</string>
     <string name="set_intelligent_sorting_desc">Correctly sort names that begin with numbers or words like \"the\" (works best with english-language music)</string>
     <string name="set_hide_collaborators">Hide collaborators</string>
     <string name="set_hide_collaborators_desc">Only show artists that are directly credited on an album (works best on well-tagged libraries)</string>
@@ -292,7 +292,7 @@
     <string name="set_cover_mode_balanced">Balanced</string>
     <string name="set_cover_mode_high_quality">High quality</string>
     <string name="set_cover_mode_as_is">As is</string>
-    <string name="set_square_covers">Force square album covers</string>
+    <string name="set_square_covers">Square covers</string>
     <string name="set_square_covers_desc">Crop all album covers to a 1:1 aspect ratio</string>
 
     <string name="set_audio">Audio</string>
@@ -304,7 +304,7 @@
     <string name="set_rewind_prev_desc">Rewind before skipping to the previous song</string>
     <string name="set_repeat_pause">Pause on repeat</string>
     <string name="set_repeat_pause_desc">Pause when a song repeats</string>
-    <string name="set_remember_pause">Remember pause</string>
+    <string name="set_remember_pause">Stay paused when skipping</string>
     <string name="set_remember_pause_desc">Remain playing/paused when skipping or editing queue</string>
     <string name="set_replay_gain">Volume normalization</string>
     <string name="set_replay_gain_mode">ReplayGain strategy</string>
@@ -341,7 +341,7 @@
     <string name="set_reindex_desc">Reload the music library, using cached tags when possible</string>
     <!-- Different from "Reload music" -->
     <string name="set_rescan">Rescan music</string>
-    <string name="set_rescan_desc">Clear the tag cache and fully reload the music library (slower, but more complete)</string>
+    <string name="set_rescan_desc">Reads all tags again, which takes longer</string>
 
     <!-- Error Namespace | Error Labels -->
     <string name="err_index_failed">Music loading failed</string>
@@ -499,4 +499,40 @@
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
     </plurals>
+    <string name="lbl_random">Random</string>
+    <string name="lbl_shuffle_albums">Shuffle albums</string>
+    <string name="set_block_kde_connect_play">Ignore play requests from KDE Connect</string>
+    <string name="set_album_tiles">Show albums as tiles</string>
+    <string name="set_album_tile_columns">Tiles per row</string>
+    <string name="set_album_tile_spacing">Tile spacing</string>
+    <string name="set_album_tile_spacing_none">None</string>
+    <string name="set_album_tile_spacing_small">Small</string>
+    <string name="set_album_tile_spacing_medium">Medium</string>
+    <string name="set_album_tile_spacing_large">Large</string>
+    <string name="set_album_tile_captions">Captions under covers</string>
+    <string name="lbl_rate">Rate</string>
+    <string name="set_ratings_folder">Ratings folder</string>
+    <string name="lng_ratings_folder_set">Ratings folder set</string>
+    <string name="err_ratings_file">Ratings file is not available. Ratings are kept in the app.</string>
+    <string name="fmt_rating" translatable="false">★ %s</string>
+    <string name="def_rating" translatable="false">☆</string>
+    <string name="lbl_close_player">Close player</string>
+    <string name="lbl_close_queue">Close queue</string>
+    <string name="lbl_close_search">Close search</string>
+    <string name="lng_no_results">Nothing found</string>
+    <string name="lbl_clear_queue">Clear queue</string>
+    <string name="lng_clear_queue">Remove all songs except the current one from the queue?</string>
+    <string name="lbl_clear">Clear</string>
+    <string name="set_audio_decoder">Audio decoder</string>
+    <string name="set_audio_decoder_android">Android</string>
+    <string name="set_audio_decoder_vendor">Device manufacturer</string>
+    <string name="lbl_playlist_remove">Remove from playlist</string>
+    <string name="lng_playlist_song_removed">Removed from playlist</string>
+    <string name="lbl_close_settings">Close settings</string>
+    <string name="lng_about_polka">Version %s\nBased on Auxio by Alexander Capehart\nGPL-3.0 license</string>
+    <string name="lng_choose_music">Choose your music folders</string>
+    <string name="lbl_absolute_paths">Absolute paths</string>
+    <string name="fmt_playlist_imported_part">%1$d of %2$d songs found</string>
+    <string name="lng_replace_playlist">All songs in this playlist will be replaced with those from the file.</string>
+    <string name="err_not_in_library">This file is not in your library</string>
 </resources>

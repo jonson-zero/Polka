@@ -21,7 +21,6 @@ package org.oxycblt.auxio.image.coil
 import android.content.Context
 import coil3.ImageLoader
 import coil3.request.CachePolicy
-import coil3.request.transitionFactory
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -56,8 +55,6 @@ class CoilModule {
                 add(stackKeyer)
                 add(stackFetcherFactory)
             }
-            // Use our own crossfade with error drawable support
-            .transitionFactory(ErrorCrossfadeTransitionFactory())
             // Not downloading anything, so no disk-caching
             .diskCachePolicy(CachePolicy.DISABLED)
             .build()

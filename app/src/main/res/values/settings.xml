@@ -25,11 +25,13 @@
     <string name="set_key_excluded_locations" translatable="false">auxio_excluded_locations</string>
     <string name="set_key_filter_mode" translatable="false">auxio_filter_mode</string>
     <string name="set_key_filtered_locations" translatable="false">auxio_filtered_locations</string>
+    <string name="set_key_ratings_folder" translatable="false">auxio_ratings_folder</string>
     <string name="set_key_separators" translatable="false">auxio_separators</string>
     <string name="set_key_auto_sort_names" translatable="false">auxio_auto_sort_names</string>
     <string name="set_key_locations_mode" translatable="false">auxio_locations_mode</string>
 
     <string name="set_key_headset_autoplay" translatable="false">auxio_headset_autoplay</string>
+    <string name="set_key_audio_decoder" translatable="false">auxio_audio_decoder</string>
     <string name="set_key_replay_gain" translatable="false">auxio_replay_gain</string>
     <string name="set_key_pre_amp" translatable="false">auxio_pre_amp</string>
     <string name="set_key_pre_amp_with" translatable="false">auxio_pre_amp_with</string>
@@ -50,9 +52,16 @@
     <string name="set_key_search_filters" translatable="false">auxio_search_filters</string>
 
     <string name="set_key_task_exit" translatable="false">auxio_task_exit</string>
+    <string name="set_key_block_kde_connect_play" translatable="false">auxio_block_kde_connect_play</string>
+
+    <string name="set_key_album_tiles" translatable="false">auxio_album_tiles</string>
+    <string name="set_key_album_tile_columns" translatable="false">auxio_album_tile_columns</string>
+    <string name="set_key_album_tile_spacing" translatable="false">auxio_album_tile_spacing</string>
+    <string name="set_key_album_tile_captions" translatable="false">auxio_album_tile_captions</string>
 
     <string name="set_key_songs_sort" translatable="false">auxio_songs_sort</string>
     <string name="set_key_albums_sort" translatable="false">auxio_albums_sort</string>
+    <string name="set_key_albums_sort_seed" translatable="false">auxio_albums_sort_seed</string>
     <string name="set_key_artists_sort" translatable="false">auxio_artists_sort</string>
     <string name="set_key_genres_sort" translatable="false">auxio_genres_sort</string>
     <string name="set_key_playlists_sort" translatable="false">auxio_playlists_sort</string>
@@ -145,6 +154,16 @@
         <item>@integer/play_song_by_itself</item>
     </integer-array>
 
+    <string-array name="entries_audio_decoder">
+        <item>@string/set_audio_decoder_android</item>
+        <item>@string/set_audio_decoder_vendor</item>
+    </string-array>
+
+    <integer-array name="values_audio_decoder">
+        <item>@integer/audio_decoder_android</item>
+        <item>@integer/audio_decoder_vendor</item>
+    </integer-array>
+
     <string-array name="entries_replay_gain">
         <item>@string/set_replay_gain_mode_off</item>
         <item>@string/set_replay_gain_mode_track</item>
@@ -159,6 +178,37 @@
         <item>@integer/replay_gain_dynamic</item>
     </integer-array>
 
+    <string-array name="entries_album_tile_columns" translatable="false">
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+
+    <integer-array name="values_album_tile_columns">
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </integer-array>
+
+    <string-array name="entries_album_tile_spacing">
+        <item>@string/set_album_tile_spacing_none</item>
+        <item>@string/set_album_tile_spacing_small</item>
+        <item>@string/set_album_tile_spacing_medium</item>
+        <item>@string/set_album_tile_spacing_large</item>
+    </string-array>
+
+    <integer-array name="values_album_tile_spacing">
+        <item>0</item>
+        <item>4</item>
+        <item>@integer/album_tile_spacing_medium</item>
+        <item>16</item>
+    </integer-array>
+
+    <integer name="album_tile_columns_default">2</integer>
+    <integer name="album_tile_spacing_medium">8</integer>
+
     <integer name="theme_auto">-1</integer>
     <integer name="theme_light">1</integer>
     <integer name="theme_dark">2</integer>
@@ -169,6 +219,9 @@
     <integer name="play_song_from_artist">0xA121</integer>
     <integer name="play_song_from_genre">0xA122</integer>
     <integer name="play_song_by_itself">0xA124</integer>
+
+    <integer name="audio_decoder_android">0xA12C</integer>
+    <integer name="audio_decoder_vendor">0xA12D</integer>
 
     <integer name="replay_gain_off">0xA110</integer>
     <integer name="replay_gain_track">0xA111</integer>

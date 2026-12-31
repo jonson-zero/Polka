@@ -30,7 +30,6 @@ import androidx.annotation.AttrRes
 import androidx.annotation.ColorRes
 import androidx.annotation.DimenRes
 import androidx.annotation.Dimension
-import androidx.annotation.DrawableRes
 import androidx.annotation.IntegerRes
 import androidx.annotation.PluralsRes
 import androidx.annotation.Px
@@ -38,8 +37,8 @@ import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import kotlin.reflect.KClass
 import org.oxycblt.auxio.IntegerTable
-import org.oxycblt.auxio.MainActivity
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.lite.LiteActivity
 
 /**
  * Get a [LayoutInflater] instance from this [Context].
@@ -129,33 +128,6 @@ fun Context.getAttrColorCompat(@AttrRes attrRes: Int): ColorStateList {
 }
 
 /**
- * Get a resource ID pointed to by an attribute.
- *
- * @param attrRes An attribute resource ID.
- * @return The resource ID the requested attribute points to.
- */
-fun Context.getAttrResourceId(@AttrRes attrRes: Int): Int {
-    val resolvedAttr = TypedValue()
-    check(theme.resolveAttribute(attrRes, resolvedAttr, true)) {
-        "Invalid attribute: 0x${attrRes.toString(16)}"
-    }
-    return requireNotNull(resolvedAttr.resourceId.takeIf { it != 0 }) {
-        "Attribute 0x${attrRes.toString(16)} does not reference a resource"
-    }
-}
-
-/**
- * Get a Drawable.
- *
- * @param drawableRes The Drawable resource ID.
- * @return The Drawable requested.
- */
-fun Context.getDrawableCompat(@DrawableRes drawableRes: Int) =
-    requireNotNull(ContextCompat.getDrawable(this, drawableRes)) {
-        "Invalid resource: Drawable was null"
-    }
-
-/**
  * Get the complex (i.e DP) size of a dimension.
  *
  * @param dimenRes The dimension resource.
@@ -198,7 +170,7 @@ fun Context.newMainPendingIntent(): PendingIntent =
     PendingIntent.getActivity(
         this,
         IntegerTable.REQUEST_CODE,
-        Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN),
+        Intent(this, LiteActivity::class.java).setAction(Intent.ACTION_MAIN),
         PendingIntent.FLAG_IMMUTABLE,
     )
 

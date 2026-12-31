@@ -1,0 +1,6 @@
+HSPLorg/oxycblt/auxio/lite/**->**(**)**
+Lorg/oxycblt/auxio/lite/**;
+HSPLandroidx/recyclerview/widget/**->**(**)**
+Landroidx/recyclerview/widget/**;
+HSPLkotlinx/coroutines/**->**(**)**
+Lkotlinx/coroutines/**;

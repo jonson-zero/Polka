@@ -407,6 +407,9 @@ constructor(
         val storage = Storage(cache, covers, storedPlaylists)
         val interpretation = Interpretation(nameFactory, separators)
         val config = Config(fs, storage, interpretation)
+        if (withCache && library == null) {
+            restoreLibrary(config)
+        }
         L.d("Running index...")
         val start = System.currentTimeMillis()
         val result = Musikr.new(context, config).run(::emitIndexingProgress)
@@ -426,6 +429,23 @@ constructor(
         // Finish up loading.
         L.d("Indexing complete")
         emitIndexingCompletion(null)
+    }
+
+    private suspend fun restoreLibrary(config: Config) {
+        val start = System.currentTimeMillis()
+        try {
+            val restored = Musikr.restore(context, config) ?: return
+            L.d("Restored library in ${System.currentTimeMillis() - start}ms")
+            if (!restored.empty()) {
+                emitLibrary(restored)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Only an optimization, the normal scan can still succeed.
+            L.e("Unable to restore library")
+            L.e(e.stackTraceToString())
+        }
     }
 
     private suspend fun emitIndexingProgress(progress: IndexingProgress) {
@@ -456,7 +476,9 @@ constructor(
                     this.library?.artists != newLibrary.artists ||
                     this.library?.genres != newLibrary.genres
             userLibraryChanged = this.library?.playlists != newLibrary.playlists
-            if (!deviceLibraryChanged && !userLibraryChanged) {
+            // Playlists are only changed from within the app. If the songs are the same, then any
+            // difference is an edit made while music was loading, and the current library has it.
+            if (!deviceLibraryChanged) {
                 L.d("Library has not changed, skipping update")
                 return
             }

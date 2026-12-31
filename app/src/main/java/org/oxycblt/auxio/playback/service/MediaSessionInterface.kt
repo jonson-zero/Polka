@@ -33,6 +33,7 @@ import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.service.MediaSessionUID
 import org.oxycblt.auxio.music.service.MusicBrowser
+import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.state.PlaybackCommand
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.RepeatMode
@@ -46,6 +47,7 @@ import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Playlist
 import org.oxycblt.musikr.Song
 import org.oxycblt.musikr.tag.Name
+import timber.log.Timber as L
 
 class MediaSessionInterface
 @Inject
@@ -54,8 +56,11 @@ constructor(
     private val playbackManager: PlaybackStateManager,
     private val commandFactory: PlaybackCommand.Factory,
     private val musicRepository: MusicRepository,
+    private val playbackSettings: PlaybackSettings,
 ) : MediaSessionCompat.Callback() {
     private val jaroWinkler = JaroWinklerSimilarity()
+
+    var callerPackageProvider: (() -> String?)? = null
 
     //    STUBS: We already automatically prepare playback.
     //    override fun onPrepare() {
@@ -129,6 +134,12 @@ constructor(
     }
 
     override fun onPlay() {
+        val caller = callerPackageProvider?.invoke()
+        L.d("Play requested by $caller")
+        if (isBlocked(caller)) {
+            L.w("Ignoring play request from $caller")
+            return
+        }
         playbackManager.playing(true)
     }
 
@@ -158,7 +169,9 @@ constructor(
 
     override fun onRewind() {
         playbackManager.seekTo(0)
-        playbackManager.playing(true)
+        if (!isBlocked(callerPackageProvider?.invoke())) {
+            playbackManager.playing(true)
+        }
     }
 
     override fun onSetRepeatMode(repeatMode: Int) {
@@ -190,6 +203,11 @@ constructor(
         // plug into that system.
         context.sendBroadcast(Intent(action))
     }
+
+    private fun isBlocked(caller: String?) =
+        playbackSettings.blockKdeConnectPlay &&
+            caller != null &&
+            caller.startsWith(KDE_CONNECT_PACKAGE)
 
     private fun expandUidIntoCommand(
         uid: MediaSessionUID,
@@ -298,6 +316,8 @@ constructor(
         }
 
     companion object {
+        private const val KDE_CONNECT_PACKAGE = "org.kde.kdeconnect_tp"
+
         const val KEY_QUEUE_POS = BuildConfig.APPLICATION_ID + ".metadata.QUEUE_POS"
         const val ACTIONS =
             PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or

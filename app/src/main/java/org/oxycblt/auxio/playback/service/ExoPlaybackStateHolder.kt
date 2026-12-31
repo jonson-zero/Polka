@@ -18,9 +18,11 @@
  
 package org.oxycblt.auxio.playback.service
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
+import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -37,6 +39,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
@@ -47,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.ImageSettings
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.playback.PlaybackSettings
@@ -62,6 +66,7 @@ import org.oxycblt.auxio.playback.state.RawQueue
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.state.ShuffleMode
 import org.oxycblt.auxio.playback.state.StateAck
+import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -188,40 +193,49 @@ class ExoPlaybackStateHolder(
             // Open -> Try to find the Song for the given file and then play it from all songs
             is DeferredPlayback.Open -> {
                 L.d("Opening specified file")
-                context.applicationContext.contentResolver
-                    .query(
-                        action.uri,
-                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
-                        null,
-                        null,
-                        null,
-                    )
-                    ?.use { cursor ->
-                        val displayNameIndex =
-                            cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)
-                        val sizeIndex = cursor.getColumnIndexOrThrow(OpenableColumns.SIZE)
-                        if (cursor.moveToFirst()) {
-                            val displayName = cursor.getString(displayNameIndex)
-                            val size = cursor.getLong(sizeIndex)
-                            val song =
-                                library.songs.find {
-                                    it.path.name == displayName && it.size == size
-                                }
-                            if (song != null) {
-                                val command =
-                                    requireNotNull(
-                                        commandFactory.songFromAll(song, ShuffleMode.IMPLICIT),
-                                    ) {
-                                        "Invalid playback command"
-                                    }
-                                playbackManager.play(command)
-                            }
-                        }
-                    }
+                val file = queryFile(action.uri)
+                val song = file?.let { (name, size) ->
+                    library.songs.find { it.path.name == name && it.size == size }
+                }
+                val command = song?.let { commandFactory.songFromAll(it, ShuffleMode.IMPLICIT) }
+                if (command != null) {
+                    playbackManager.play(command)
+                } else {
+                    context.showToast(R.string.err_not_in_library)
+                }
             }
         }
 
         return true
+    }
+
+    private fun queryFile(uri: Uri): Pair<String, Long>? {
+        if (uri.scheme == ContentResolver.SCHEME_FILE) {
+            val file = uri.path?.let(::File) ?: return null
+            return file.name to file.length()
+        }
+        return try {
+            context.contentResolver
+                .query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                    null,
+                    null,
+                    null,
+                )
+                ?.use { cursor ->
+                    if (!cursor.moveToFirst()) return null
+                    val name =
+                        cursor.getString(
+                            cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME),
+                        )
+                    name to cursor.getLong(cursor.getColumnIndexOrThrow(OpenableColumns.SIZE))
+                }
+        } catch (e: Exception) {
+            // Other apps may provide neither the name nor the size.
+            L.e("Unable to query $uri: $e")
+            null
+        }
     }
 
     override fun playing(playing: Boolean) {
@@ -377,6 +391,25 @@ class ExoPlaybackStateHolder(
         player.removeMediaItem(trueIndex)
         if (songWillChange && !playbackSettings.rememberPause) {
             player.play()
+        }
+        playbackManager.ack(this, ack)
+        deferSave()
+    }
+
+    override fun removeAll(at: List<Int>, ack: StateAck.QueueReordered) {
+        val indices = player.unscrambleQueueIndices()
+        val trueIndices = at.mapNotNull { indices.getOrNull(it) }.sortedDescending()
+        // Remove back-to-front so that the remaining indices stay valid. Neighboring songs are
+        // removed together, as each removal updates the whole queue.
+        var i = 0
+        while (i < trueIndices.size) {
+            val end = trueIndices[i]
+            var start = end
+            while (i + 1 < trueIndices.size && trueIndices[i + 1] == start - 1) {
+                start = trueIndices[++i]
+            }
+            player.removeMediaItems(start, end + 1)
+            i++
         }
         playbackManager.ack(this, ack)
         deferSave()
@@ -559,6 +592,15 @@ class ExoPlaybackStateHolder(
         updatePauseOnRepeat()
     }
 
+    override fun onDecoderChanged() {
+        if (player.playbackState == Player.STATE_IDLE) return
+        // The current decoder is only released once its renderer is reset, which has to be forced.
+        player.stop()
+        player.setForegroundMode(true)
+        player.setForegroundMode(false)
+        player.prepare()
+    }
+
     private fun updatePauseOnRepeat() {
         player.pauseAtEndOfMediaItems =
             player.repeatMode == Player.REPEAT_MODE_ONE && playbackSettings.pauseOnRepeat
@@ -657,6 +699,16 @@ class ExoPlaybackStateHolder(
         private val musicRepository: MusicRepository,
         private val imageSettings: ImageSettings,
     ) {
+        /**
+         * Some vendor decoders, such as c2.mtk.mp3.decoder, crash when songs are changed quickly
+         * and take the app down with them.
+         */
+        private val codecSelector = MediaCodecSelector { mimeType, secure, tunneling ->
+            val decoders = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+            if (playbackSettings.useVendorDecoders) decoders
+            else decoders.sortedByDescending { it.softwareOnly && !it.vendor }
+        }
+
         fun create(): ExoPlaybackStateHolder {
             val audioSink =
                 DefaultAudioSink.Builder(context)
@@ -669,7 +721,7 @@ class ExoPlaybackStateHolder(
                     FfmpegAudioRenderer(handler, audioListener, audioSink),
                     DenormalizedMediaCodecAudioRenderer(
                         context,
-                        MediaCodecSelector.DEFAULT,
+                        codecSelector,
                         handler,
                         audioListener,
                         audioSink,
@@ -707,6 +759,7 @@ class ExoPlaybackStateHolder(
     }
 
     private companion object {
+
         const val SAVE_BUFFER = 5000L
     }
 }

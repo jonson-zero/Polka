@@ -122,6 +122,9 @@ interface PlaybackStateHolder {
      */
     fun remove(at: Int, ack: StateAck.Remove)
 
+    /** None of the songs may be the current one. */
+    fun removeAll(at: List<Int>, ack: StateAck.QueueReordered)
+
     /**
      * Reorder the queue.
      *

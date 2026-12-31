@@ -22,6 +22,7 @@ import android.content.Context
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlin.random.Random
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.settings.Settings
@@ -80,11 +81,31 @@ class ListSettingsImpl @Inject constructor(@ApplicationContext val context: Cont
     override var albumSort: Sort
         get() =
             Sort.fromIntCode(
-                sharedPreferences.getInt(getString(R.string.set_key_albums_sort), Int.MIN_VALUE),
-            ) ?: Sort(Sort.Mode.ByName, Sort.Direction.ASCENDING)
+                    sharedPreferences.getInt(
+                        getString(R.string.set_key_albums_sort),
+                        Int.MIN_VALUE,
+                    ),
+                )
+                ?.let {
+                    if (it.mode is Sort.Mode.Random) {
+                        it.copy(
+                            seed =
+                                sharedPreferences.getLong(
+                                    getString(R.string.set_key_albums_sort_seed),
+                                    0L,
+                                ),
+                        )
+                    } else {
+                        it
+                    }
+                } ?: Sort(Sort.Mode.ByName, Sort.Direction.ASCENDING)
         set(value) {
             sharedPreferences.edit {
                 putInt(getString(R.string.set_key_albums_sort), value.intCode)
+                if (value.mode is Sort.Mode.Random) {
+                    // Each time a random sort is chosen it should result in a new order.
+                    putLong(getString(R.string.set_key_albums_sort_seed), Random.nextLong())
+                }
                 apply()
             }
         }
@@ -173,7 +194,8 @@ class ListSettingsImpl @Inject constructor(@ApplicationContext val context: Cont
     override fun onSettingChanged(key: String, listener: ListSettings.Listener) {
         when (key) {
             getString(R.string.set_key_songs_sort) -> listener.onSongSortChanged()
-            getString(R.string.set_key_albums_sort) -> listener.onAlbumSortChanged()
+            getString(R.string.set_key_albums_sort),
+            getString(R.string.set_key_albums_sort_seed) -> listener.onAlbumSortChanged()
             getString(R.string.set_key_album_songs_sort) -> listener.onAlbumSongSortChanged()
             getString(R.string.set_key_artists_sort) -> listener.onArtistSortChanged()
             getString(R.string.set_key_artist_songs_sort) -> listener.onArtistSongSortChanged()

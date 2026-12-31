@@ -36,11 +36,25 @@ abstract class Naming {
 
     abstract fun name(raw: String, sort: String?): Name.Known
 
+    /**
+     * A [Naming] that works out each name once. Most songs of an album or artist have the same
+     * names, and working them out is the slowest part of loading a library. Names do not change, so
+     * they can be shared. Use it for one run of loading, it holds on to every name it made.
+     */
+    internal fun memoized(): Naming = MemoizedNaming(this)
+
     companion object {
         fun intelligent(): Naming = IntelligentNaming
 
         fun simple(): Naming = SimpleNaming
     }
+}
+
+private class MemoizedNaming(private val inner: Naming) : Naming() {
+    private val names = java.util.concurrent.ConcurrentHashMap<Pair<String, String?>, Name.Known>()
+
+    override fun name(raw: String, sort: String?): Name.Known =
+        names.getOrPut(raw to sort) { inner.name(raw, sort) }
 }
 
 data object IntelligentNaming : Naming() {
@@ -105,8 +119,11 @@ private data class IntelligentKnownName(override val raw: String, override val s
 
         // Transliterate to latin if available. Text that is already entirely latin is left
         // untouched by Any-Latin, so skip the (expensive) transliteration pass for it.
+        // An instance is not thread-safe.
         if (stripped.any { it >= FIRST_NON_LATIN_CHAR }) {
-            latinTransliterator?.let { stripped = it.transliterate(stripped) }
+            latinTransliterator?.let { transliterator ->
+                stripped = synchronized(transliterator) { transliterator.transliterate(stripped) }
+            }
         }
 
         // To properly compare numeric components in names, we have to split them up into
