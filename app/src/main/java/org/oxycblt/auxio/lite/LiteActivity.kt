@@ -754,10 +754,6 @@ class LiteActivity :
             }
         }
         shuffleButton.isVisible = tab == MusicType.ALBUMS || tab == MusicType.SONGS
-        shuffleButton.contentDescription =
-            getString(
-                if (tab == MusicType.ALBUMS) R.string.lbl_shuffle_albums else R.string.lbl_shuffle,
-            )
         createButton.isVisible = tab == MusicType.PLAYLISTS
         updateEmptyText()
     }
@@ -1071,9 +1067,14 @@ class LiteActivity :
             val sort = context.iconButton(R.string.lbl_sort)
             sort.setImageResource(R.drawable.ic_sort_24)
             sort.setOnClickListener { chooseSort() }
-            val shuffle = context.iconButton(R.string.lbl_shuffle_albums)
+            val shuffle = context.iconButton(R.string.lbl_shuffle)
             shuffle.setImageResource(R.drawable.ic_shuffle_off_24)
-            shuffle.setOnClickListener { shuffleTab() }
+            shuffle.setOnClickListener {
+                dialogs.showShuffleMenu(
+                    onSongs = { playShuffled { commandFactory.all(ShuffleMode.ON) } },
+                    onAlbums = { playShuffled { commandFactory.shuffledAlbums() } },
+                )
+            }
             addView(searchButton, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(sort, dp(56), dp(56))
             addView(shuffle, dp(56), dp(56))
@@ -1179,16 +1180,8 @@ class LiteActivity :
         if (type == MusicType.ALBUMS) updateAlbums(isSorted = true) else updateRows(type)
     }
 
-    private fun shuffleTab() {
-        val isAlbums = tab == MusicType.ALBUMS
-        lifecycleScope.launch {
-            play(
-                withContext(Dispatchers.Default) {
-                    if (isAlbums) commandFactory.shuffledAlbums()
-                    else commandFactory.all(ShuffleMode.ON)
-                },
-            )
-        }
+    private fun playShuffled(command: () -> PlaybackCommand?) {
+        lifecycleScope.launch { play(withContext(Dispatchers.Default) { command() }) }
     }
 
     private inner class RowListener : LiteRowFactory.Listener {
@@ -1307,6 +1300,8 @@ class LiteActivity :
         }
 
         override fun onRate(song: Song) = dialogs.rate(song)
+
+        override fun onShuffle() = dialogs.showQueueShuffleMenu()
 
         override fun onSongMenu(song: Song) = dialogs.showSongMenu(song, isPlayer = true)
 
@@ -1644,12 +1639,12 @@ class LiteActivity :
                     ActionMode.NEXT -> playbackManager.next()
                     ActionMode.REPEAT ->
                         playbackManager.repeatMode(playbackManager.repeatMode.increment())
-                    ActionMode.SHUFFLE -> playbackManager.shuffled(!playbackManager.isShuffled)
+                    ActionMode.SHUFFLE -> dialogs.showQueueShuffleMenu()
                 }
             }
             if (actionMode == ActionMode.NEXT) {
                 action.setOnLongClickListener {
-                    playbackManager.skipAlbum()
+                    playbackManager.nextAlbum()
                     true
                 }
             }

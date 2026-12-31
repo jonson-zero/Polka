@@ -48,6 +48,9 @@ interface PlaybackStateHolder {
      */
     fun resolveQueue(): RawQueue
 
+    /** Whether the queue was shuffled with [shuffleAlbums]. */
+    val isAlbumShuffle: Boolean
+
     /** The current audio session ID of the audio player. */
     val audioSessionId: Int
 
@@ -131,6 +134,9 @@ interface PlaybackStateHolder {
      * @param shuffled Whether the queue should be shuffled.
      */
     fun shuffled(shuffled: Boolean)
+
+    /** Shuffle the albums in the queue, starting with the current one. */
+    fun shuffleAlbums()
 
     /**
      * Handle a deferred playback action.

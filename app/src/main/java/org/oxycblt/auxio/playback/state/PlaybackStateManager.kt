@@ -66,6 +66,9 @@ interface PlaybackStateManager {
     /** Whether the queue is shuffled or not. */
     val isShuffled: Boolean
 
+    /** Whether the queue was shuffled with [shuffleAlbums]. */
+    val isAlbumShuffle: Boolean
+
     /** The audio session ID of the internal player. Null if no internal player exists. */
     val currentAudioSessionId: Int?
 
@@ -177,8 +180,11 @@ interface PlaybackStateManager {
      */
     fun removeQueueItem(at: Int)
 
-    /** @return False if the queue has no other albums. */
-    fun skipAlbum(): Boolean
+    /** Go to the next album in the queue. Only starts over if the queue is repeated. */
+    fun nextAlbum()
+
+    /** Go to the start of the previous album in the queue. */
+    fun prevAlbum()
 
     fun clearQueue()
 
@@ -188,6 +194,9 @@ interface PlaybackStateManager {
      * @param shuffled Whether to shuffle the queue or not.
      */
     fun shuffled(shuffled: Boolean)
+
+    /** Shuffle the albums in the queue, starting with the current one. */
+    fun shuffleAlbums()
 
     /**
      * Acknowledges that an event has happened that modified the state held by the current
@@ -388,6 +397,9 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
     override val isShuffled
         get() = stateMirror.isShuffled
 
+    override val isAlbumShuffle
+        get() = isShuffled && stateHolder?.isAlbumShuffle == true
+
     override val currentAudioSessionId: Int?
         get() = stateHolder?.audioSessionId
 
@@ -511,6 +523,7 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         override val song: Song? = null
         override val parent: MusicParent? = null
         override val shuffled = false
+        override val shuffledAlbums = false
     }
 
     @Synchronized
@@ -528,16 +541,22 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
     }
 
     @Synchronized
-    override fun skipAlbum(): Boolean {
-        val stateHolder = stateHolder ?: return false
-        val album = currentSong?.album ?: return false
-        val (skipped, rest) = queue.indices.partition { queue[it].album.uid == album.uid }
-        val target = rest.firstOrNull { it > index } ?: rest.firstOrNull() ?: return false
-        L.d("Skipping ${skipped.size} songs of $album")
-        // Move off of the album first so that removing it never interrupts the new song.
+    override fun nextAlbum() {
+        val stateHolder = stateHolder ?: return
+        if (currentSong == null) return
+        val target =
+            QueueGroups.ALBUMS.next(queue, index) ?: if (repeatMode == RepeatMode.ALL) 0 else return
+        L.d("Going to next album at $target")
         stateHolder.goto(target)
-        stateHolder.removeAll(skipped, StateAck.QueueReordered)
-        return true
+    }
+
+    @Synchronized
+    override fun prevAlbum() {
+        val stateHolder = stateHolder ?: return
+        if (currentSong == null) return
+        val target = QueueGroups.ALBUMS.previous(queue, index)
+        L.d("Going to previous album at $target")
+        stateHolder.goto(target)
     }
 
     @Synchronized
@@ -554,6 +573,13 @@ class PlaybackStateManagerImpl @Inject constructor() : PlaybackStateManager {
         val stateHolder = stateHolder ?: return
         L.d("Reordering queue [shuffled=$shuffled]")
         stateHolder.shuffled(shuffled)
+    }
+
+    @Synchronized
+    override fun shuffleAlbums() {
+        val stateHolder = stateHolder ?: return
+        L.d("Shuffling albums in the queue")
+        stateHolder.shuffleAlbums()
     }
 
     // --- INTERNAL PLAYER FUNCTIONS ---

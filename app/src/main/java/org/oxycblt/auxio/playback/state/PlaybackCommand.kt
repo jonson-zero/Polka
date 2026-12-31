@@ -47,6 +47,8 @@ interface PlaybackCommand {
     val queue: List<Song>
     /** Whether to shuffle or not. * */
     val shuffled: Boolean
+    /** Whether to shuffle whole albums rather than songs. Only used if [shuffled]. */
+    val shuffledAlbums: Boolean
 
     interface Factory {
         fun song(song: Song, shuffle: ShuffleMode): PlaybackCommand?
@@ -96,6 +98,7 @@ constructor(
         override val parent: MusicParent?,
         override val queue: List<Song>,
         override val shuffled: Boolean,
+        override val shuffledAlbums: Boolean,
     ) : PlaybackCommand {
         // Only show queue count to reduce memory use
         override fun toString() =
@@ -123,12 +126,11 @@ constructor(
 
     override fun shuffledAlbums(): PlaybackCommand? {
         val library = musicRepository.library ?: return null
-        val queue = library.albums.shuffled().flatMap { ALBUM_ORDER.songs(it.songs) }
-        if (queue.isEmpty()) {
+        if (library.songs.isEmpty()) {
             return null
         }
-        // The queue is already in the desired order, normal shuffling would mix up the songs.
-        return newCommand(null, null, queue, ShuffleMode.OFF)
+        val queue = listSettings.songSort.songs(library.songs)
+        return PlaybackCommandImpl(null, null, queue, shuffled = true, shuffledAlbums = true)
     }
 
     override fun songs(songs: List<Song>, shuffle: ShuffleMode) =
@@ -196,7 +198,8 @@ constructor(
         queue: List<Song>,
         shuffle: ShuffleMode,
     ): PlaybackCommand {
-        return PlaybackCommandImpl(song, parent, queue, isShuffled(shuffle))
+        val shuffledAlbums = shuffle == ShuffleMode.IMPLICIT && playbackManager.isAlbumShuffle
+        return PlaybackCommandImpl(song, parent, queue, isShuffled(shuffle), shuffledAlbums)
     }
 
     private fun isShuffled(shuffle: ShuffleMode) =
@@ -205,8 +208,4 @@ constructor(
             ShuffleMode.OFF -> false
             ShuffleMode.IMPLICIT -> playbackSettings.keepShuffle && playbackManager.isShuffled
         }
-
-    private companion object {
-        val ALBUM_ORDER = Sort(Sort.Mode.ByTrack, Sort.Direction.ASCENDING)
-    }
 }

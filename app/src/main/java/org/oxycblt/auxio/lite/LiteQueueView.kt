@@ -30,6 +30,8 @@ import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlin.math.abs
+import kotlin.math.min
 import kotlinx.coroutines.Job
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.image.mainCover
@@ -67,8 +69,9 @@ internal class LiteQueueView(
 
     var isActive = false
         set(value) {
+            if (field == value) return
             field = value
-            if (!value) scrollToCurrent()
+            scrollToCurrent()
         }
 
     private class Drag(val songs: MutableList<Song>, val from: Int) {
@@ -139,6 +142,7 @@ internal class LiteQueueView(
         drag = null
         songs = queue
         this.index = index
+        if (!isActive) scrollToCurrent()
         when {
             instructions is UpdateInstructions.Add && oldSize + instructions.size == queue.size ->
                 adapter.notifyItemRangeInserted(instructions.at, instructions.size)
@@ -160,8 +164,7 @@ internal class LiteQueueView(
         if (old == index) return
         val wasVisible = isVisible(old)
         this.index = index
-        adapter.notifyItemChanged(old)
-        adapter.notifyItemChanged(index)
+        adapter.notifyItemRangeChanged(min(old, index), abs(old - index) + 1)
         if (!isActive || (wasVisible && !isVisible(index))) {
             scrollToCurrent()
         }
@@ -195,8 +198,9 @@ internal class LiteQueueView(
             view.onHandleTouched = { touchHelper.startDrag(this) }
         }
 
-        fun bind(song: Song, isCurrent: Boolean) {
+        fun bind(song: Song, isCurrent: Boolean, isPlayed: Boolean) {
             job?.cancel()
+            view.alpha = if (isPlayed) PLAYED_ALPHA else 1f
             val cover = song.mainCover
             val cached = cover?.let { covers.cached(it, coverSize) }
             view.bind(
@@ -218,7 +222,7 @@ internal class LiteQueueView(
             QueueHolder(QueueRowView(parent.context, coverSize))
 
         override fun onBindViewHolder(holder: QueueHolder, position: Int) =
-            holder.bind(songs[position], position == index)
+            holder.bind(songs[position], position == index, position < index)
     }
 
     private inner class TouchCallback :
@@ -272,6 +276,8 @@ internal class LiteQueueView(
         }
     }
 }
+
+private const val PLAYED_ALPHA = 0.45f
 
 @SuppressLint("ViewConstructor")
 internal class QueueRowView(context: Context, private val coverSize: Int) :

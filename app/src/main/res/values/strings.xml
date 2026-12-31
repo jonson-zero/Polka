@@ -500,6 +500,8 @@
         <item quantity="other">%d seconds</item>
     </plurals>
     <string name="lbl_random">Random</string>
+    <string name="lbl_shuffle_none">In order</string>
+    <string name="lbl_shuffle_songs">Shuffle songs</string>
     <string name="lbl_shuffle_albums">Shuffle albums</string>
     <string name="set_block_kde_connect_play">Ignore play requests from KDE Connect</string>
     <string name="set_start_tab">Start tab</string>

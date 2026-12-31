@@ -62,6 +62,7 @@ import org.oxycblt.auxio.playback.state.PlaybackCommand
 import org.oxycblt.auxio.playback.state.PlaybackStateHolder
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.Progression
+import org.oxycblt.auxio.playback.state.QueueGroups
 import org.oxycblt.auxio.playback.state.RawQueue
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.playback.state.ShuffleMode
@@ -136,6 +137,9 @@ class ExoPlaybackStateHolder(
                 Player.REPEAT_MODE_ALL -> RepeatMode.ALL
                 else -> throw IllegalStateException("Unknown repeat mode: $repeatMode")
             }
+
+    override var isAlbumShuffle = false
+        private set
 
     override val audioSessionId: Int
         get() = player.audioSessionId
@@ -269,7 +273,12 @@ class ExoPlaybackStateHolder(
             command.song
                 ?.let { command.queue.indexOf(it) }
                 .also { check(it != -1) { "Start song not in queue" } }
-        if (command.shuffled) {
+        isAlbumShuffle = command.shuffled && command.shuffledAlbums
+        if (isAlbumShuffle) {
+            player.setShuffleOrder(
+                BetterShuffleOrder(QueueGroups.ALBUMS.shuffle(command.queue, startIndex ?: -1)),
+            )
+        } else if (command.shuffled) {
             player.setShuffleOrder(BetterShuffleOrder(command.queue.size, startIndex ?: -1))
         }
         val target = startIndex ?: player.currentTimeline.getFirstWindowIndex(command.shuffled)
@@ -281,6 +290,7 @@ class ExoPlaybackStateHolder(
     }
 
     override fun shuffled(shuffled: Boolean) {
+        isAlbumShuffle = false
         player.setShuffleModeEnabled(shuffled)
         if (player.shuffleModeEnabled) {
             // Have to manually refresh the shuffle seed and anchor it to the new current songs
@@ -288,6 +298,18 @@ class ExoPlaybackStateHolder(
                 BetterShuffleOrder(player.mediaItemCount, player.currentMediaItemIndex),
             )
         }
+        playbackManager.ack(this, StateAck.QueueReordered)
+        deferSave()
+    }
+
+    override fun shuffleAlbums() {
+        val heap = resolveQueue().heap
+        if (heap.isEmpty()) return
+        isAlbumShuffle = true
+        player.shuffleModeEnabled = true
+        player.setShuffleOrder(
+            BetterShuffleOrder(QueueGroups.ALBUMS.shuffle(heap, player.currentMediaItemIndex)),
+        )
         playbackManager.ack(this, StateAck.QueueReordered)
         deferSave()
     }
@@ -429,6 +451,8 @@ class ExoPlaybackStateHolder(
             sendNewPlaybackEvent = true
         }
         if (rawQueue != resolveQueue()) {
+            isAlbumShuffle =
+                rawQueue.isShuffled && QueueGroups.ALBUMS.isGrouped(rawQueue.resolveSongs())
             player.setMediaItems(rawQueue.heap.map { it.buildMediaItem(parent) })
             if (rawQueue.isShuffled) {
                 player.shuffleModeEnabled = true
@@ -608,9 +632,7 @@ class ExoPlaybackStateHolder(
 
     private fun save(cb: () -> Unit) {
         saveJob {
-            if (sessionOngoing) {
-                persistenceRepository.saveState(playbackManager.toSavedState())
-            }
+            saveState()
             withContext(Dispatchers.Main) { cb() }
         }
     }
@@ -621,9 +643,15 @@ class ExoPlaybackStateHolder(
             delay(SAVE_BUFFER.milliseconds)
             yield()
             L.d("Committing saved state")
-            if (sessionOngoing) {
-                persistenceRepository.saveState(playbackManager.toSavedState())
-            }
+            saveState()
+        }
+    }
+
+    private suspend fun saveState() {
+        val state = playbackManager.toSavedState()
+        // Without a session the queue may just not be restored yet, so do not clear the saved one.
+        if (sessionOngoing || state != null) {
+            persistenceRepository.saveState(state)
         }
     }
 
