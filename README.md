@@ -1,4 +1,4 @@
-# polka
+# polka <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="40" align="center" alt="">
 
 music player for android. plays the files on your phone
 
