@@ -2,6 +2,8 @@
 
 music player for android. plays the files on your phone
 
+<img src="showcase.jpg" width="300" alt="albums in polka">
+
 it's a fork of [auxio](https://github.com/OxygenCobalt/Auxio). i liked how it handles music, but the interface felt slow on my phone, so i rewrote it.
 
 what's different:
