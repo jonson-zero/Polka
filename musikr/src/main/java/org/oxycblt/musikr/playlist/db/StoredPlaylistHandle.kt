@@ -39,6 +39,14 @@ internal class StoredPlaylistHandle(
         playlistDao.insertPlaylistSongs(uid, songs.map { PlaylistSong(it.uid) })
     }
 
+    override suspend fun update(added: List<Song>, removed: List<Song>) {
+        playlistDao.updatePlaylistSongs(
+            uid,
+            added.map { PlaylistSong(it.uid) },
+            removed.map { it.uid },
+        )
+    }
+
     override suspend fun delete() {
         playlistDao.deletePlaylist(uid)
     }

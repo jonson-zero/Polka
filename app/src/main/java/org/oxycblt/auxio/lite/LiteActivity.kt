@@ -55,6 +55,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.Auxio
@@ -73,6 +75,7 @@ import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.music.smart.SmartPlaylists
 import org.oxycblt.auxio.playback.ActionMode
 import org.oxycblt.auxio.playback.PlaySong
 import org.oxycblt.auxio.playback.PlaybackSettings
@@ -124,6 +127,7 @@ class LiteActivity :
     @Inject lateinit var homeSettings: HomeSettings
     @Inject lateinit var searchEngine: SearchEngine
     @Inject lateinit var ratingsRepository: RatingsRepository
+    @Inject lateinit var smartPlaylists: SmartPlaylists
     @Inject lateinit var uiSettings: UISettings
     @Inject lateinit var imageSettings: ImageSettings
     @Inject lateinit var playbackSettings: PlaybackSettings
@@ -279,6 +283,7 @@ class LiteActivity :
                 musicRepository,
                 playbackManager,
                 ratingsRepository,
+                smartPlaylists,
                 listSettings,
                 playlistFiles,
                 playerListener,
@@ -411,6 +416,15 @@ class LiteActivity :
         updateQueue()
         createSongRows()
         lifecycleScope.launch { ratingsRepository.ratings.collect { updateRatings() } }
+        lifecycleScope.launch {
+            smartPlaylists.playlists
+                .map { it?.keys }
+                .distinctUntilChanged()
+                .collect {
+                    rowList(MusicType.PLAYLISTS)?.refresh()
+                    search.list.refresh()
+                }
+        }
         if (savedInstanceState == null) ratingsRepository.refresh()
     }
 
@@ -1185,6 +1199,9 @@ class LiteActivity :
     }
 
     private inner class RowListener : LiteRowFactory.Listener {
+        override fun isSmart(playlist: Playlist) =
+            smartPlaylists.playlists.value?.containsKey(playlist.uid) == true
+
         override fun onPrepareAlbum(album: Album) = prepareAlbum(createItem(album))
 
         override fun onOpenAlbum(album: Album) {

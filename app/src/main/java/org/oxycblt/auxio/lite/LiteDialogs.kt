@@ -28,6 +28,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.RatingBar
+import android.widget.ScrollView
 import androidx.core.widget.doAfterTextChanged
 import java.text.NumberFormat
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,8 @@ import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.music.smart.Condition
+import org.oxycblt.auxio.music.smart.SmartPlaylists
 import org.oxycblt.auxio.playback.formatDurationMs
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.rating.RatingsRepository
@@ -76,6 +79,7 @@ internal class LiteDialogs(
     private val musicRepository: MusicRepository,
     private val playbackManager: PlaybackStateManager,
     private val ratingsRepository: RatingsRepository,
+    private val smartPlaylists: SmartPlaylists,
     private val listSettings: ListSettings,
     private val playlistFiles: LitePlaylistFiles,
     private val listener: Listener,
@@ -155,6 +159,7 @@ internal class LiteDialogs(
         val playlistActions =
             if (parent is Playlist) {
                 listOf(
+                    Action(R.string.lbl_conditions) { editConditions(parent) },
                     Action(R.string.lbl_import) { playlistFiles.import(parent) },
                     Action(R.string.lbl_export) { playlistFiles.export(parent) },
                     Action(R.string.lbl_rename) { rename(parent) },
@@ -222,9 +227,49 @@ internal class LiteDialogs(
             context.getString(R.string.lbl_playlists),
             listOf(
                 Action(R.string.lbl_new_playlist) { createPlaylist(listOf()) },
+                Action(R.string.lbl_new_smart_playlist) { createSmartPlaylist() },
                 Action(R.string.lbl_import_playlist) { playlistFiles.import(null) },
             ),
         )
+
+    private fun createSmartPlaylist() =
+        showConditions(R.string.lbl_new_smart_playlist, listOf(), canBeEmpty = false) { conditions
+            ->
+            askName(R.string.lbl_new_smart_playlist, "") { name ->
+                edit(R.string.lng_playlist_created) { smartPlaylists.create(name, conditions) }
+            }
+        }
+
+    private fun editConditions(playlist: Playlist) =
+        showConditions(
+            R.string.lbl_conditions,
+            smartPlaylists.conditionsOf(playlist),
+            canBeEmpty = true,
+        ) { conditions ->
+            scope.launch {
+                withContext(Dispatchers.IO + NonCancellable) {
+                    smartPlaylists.setConditions(playlist, conditions)
+                }
+            }
+        }
+
+    private fun showConditions(
+        title: Int,
+        initial: List<Condition>,
+        canBeEmpty: Boolean,
+        onDone: (List<Condition>) -> Unit,
+    ) {
+        val editor = LiteConditionsView(context, initial)
+        val dialog =
+            AlertDialog.Builder(context)
+                .setTitle(title)
+                .setView(ScrollView(context).apply { addView(editor, MATCH, WRAP) })
+                .setPositiveButton(R.string.lbl_ok) { _, _ -> onDone(editor.conditions) }
+                .setNegativeButton(R.string.lbl_cancel, null)
+                .show()
+        val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        editor.onCountChanged = { confirm.isEnabled = canBeEmpty || it > 0 }
+    }
 
     private fun showDetails(song: Song) {
         val details =

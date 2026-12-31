@@ -214,6 +214,26 @@ internal abstract class PlaylistDao {
         )
     }
 
+    /**
+     * Add and remove songs without touching the other songs of the given playlist entry.
+     *
+     * @param playlistUid The [Music.UID] of the playlist to update.
+     * @param added The [PlaylistSong]s to append. They are moved to the end if already present.
+     * @param removed The [Music.UID]s of the songs to remove.
+     */
+    @Transaction
+    open suspend fun updatePlaylistSongs(
+        playlistUid: Music.UID,
+        added: List<PlaylistSong>,
+        removed: List<Music.UID>,
+    ) {
+        // SQLite limits the amount of arguments in a query.
+        (removed + added.map { it.songUid }).chunked(500).forEach {
+            deleteSongRefs(playlistUid, it)
+        }
+        insertPlaylistSongs(playlistUid, added)
+    }
+
     /** Internal, do not use. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     abstract suspend fun insertInfo(info: PlaylistInfo)
@@ -233,4 +253,11 @@ internal abstract class PlaylistDao {
     /** Internal, do not use. */
     @Query("DELETE FROM PlaylistSongCrossRef where playlistUid = :playlistUid")
     abstract suspend fun deleteRefs(playlistUid: Music.UID)
+
+    /** Internal, do not use. */
+    @Query(
+        "DELETE FROM PlaylistSongCrossRef " +
+            "WHERE playlistUid = :playlistUid AND songUid IN (:songUids)",
+    )
+    abstract suspend fun deleteSongRefs(playlistUid: Music.UID, songUids: List<Music.UID>)
 }

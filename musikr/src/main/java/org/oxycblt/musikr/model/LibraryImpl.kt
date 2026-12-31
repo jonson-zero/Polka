@@ -105,6 +105,22 @@ internal data class LibraryImpl(
         return copy(playlists = playlists - playlistImpl + newPlaylist)
     }
 
+    override suspend fun updatePlaylist(
+        playlist: Playlist,
+        added: List<Song>,
+        removed: List<Song>,
+    ): MutableLibrary {
+        val playlistImpl =
+            requireNotNull(playlistUidMap[playlist.uid]) {
+                "Playlist to update is not in this library"
+            }
+        playlistImpl.core.prePlaylist.handle.update(added, removed)
+        val moved = (added + removed).mapTo(HashSet()) { it.uid }
+        val songs = playlistImpl.songs.filter { it.uid !in moved } + added
+        val newPlaylist = PlaylistImpl(NewPlaylistCore(playlistImpl.core.prePlaylist, songs))
+        return copy(playlists = playlists - playlistImpl + newPlaylist)
+    }
+
     override suspend fun deletePlaylist(playlist: Playlist): MutableLibrary {
         val playlistImpl =
             requireNotNull(playlistUidMap[playlist.uid]) {

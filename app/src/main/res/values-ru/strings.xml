@@ -395,4 +395,16 @@
     <string name="fmt_playlist_imported_part">Найдено треков: %1$d из %2$d</string>
     <string name="lng_replace_playlist">Все треки плейлиста будут заменены треками из файла.</string>
     <string name="err_not_in_library">Этого файла нет в медиатеке</string>
+    <string name="lbl_smart_playlist">Умный плейлист</string>
+    <string name="lbl_new_smart_playlist">Новый умный плейлист</string>
+    <string name="lbl_conditions">Условия</string>
+    <string name="lbl_condition_add">Добавить условие</string>
+    <string name="lbl_condition_remove">Удалить условие</string>
+    <string name="lbl_rating_at_least">Оценка не меньше</string>
+    <string name="lbl_rating_at_most">Оценка не больше</string>
+    <string name="lbl_rating_more">Оценка больше</string>
+    <string name="lbl_rating_less">Оценка меньше</string>
+    <string name="lbl_rating_equal">Оценка равна</string>
+    <string name="lbl_rating_not_equal">Оценка не равна</string>
+    <string name="lbl_rating_missing">Без оценки</string>
 </resources>

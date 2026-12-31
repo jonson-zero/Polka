@@ -61,6 +61,7 @@ internal sealed interface LiteRow {
         val cover: Cover?,
         val song: Song? = null,
         val isMovable: Boolean = false,
+        val isSmart: () -> Boolean = { false },
         val onTouch: () -> Unit = {},
         val onMore: () -> Unit,
         val onClick: () -> Unit,
@@ -73,6 +74,8 @@ internal class LiteRowFactory(
     private val listener: Listener,
 ) {
     interface Listener {
+        fun isSmart(playlist: Playlist): Boolean
+
         fun onPrepareAlbum(album: Album)
 
         fun onOpenAlbum(album: Album)
@@ -111,6 +114,7 @@ internal class LiteRowFactory(
             parent.name.resolve(context),
             subtitle,
             covers.firstOrNull(),
+            isSmart = { parent is Playlist && listener.isSmart(parent) },
             onTouch = { listener.onPrepareParent(parent) },
             onMore = { listener.onParentMenu(parent) },
             onClick = { listener.onOpenParent(parent) },
@@ -189,6 +193,8 @@ internal class LiteRowList(
     private var current: Song? = null
     private val touchHelper = ItemTouchHelper(MoveCallback())
     private var movedRows: List<LiteRow>? = null
+    private val smartIcon =
+        context.getDrawable(R.drawable.ic_smart_24)?.mutate()?.apply { setTint(LiteStyle.textDim) }
 
     var onSongsMoved: ((List<Song>) -> Unit)? = null
 
@@ -304,6 +310,12 @@ internal class LiteRowList(
                 cached,
                 item.song != null && item.song == current,
             )
+            val isSmart = item.isSmart()
+            view.setIcon(smartIcon.takeIf { isSmart })
+            if (isSmart) {
+                val name = context.getString(R.string.lbl_smart_playlist)
+                view.contentDescription = "${view.contentDescription}, $name"
+            }
             if (cached == null && item.cover != null) {
                 job = covers.load(item.cover, coverSize, view::setCover)
             }

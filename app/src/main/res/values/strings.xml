@@ -537,4 +537,16 @@
     <string name="fmt_playlist_imported_part">%1$d of %2$d songs found</string>
     <string name="lng_replace_playlist">All songs in this playlist will be replaced with those from the file.</string>
     <string name="err_not_in_library">This file is not in your library</string>
+    <string name="lbl_smart_playlist">Smart playlist</string>
+    <string name="lbl_new_smart_playlist">New smart playlist</string>
+    <string name="lbl_conditions">Conditions</string>
+    <string name="lbl_condition_add">Add condition</string>
+    <string name="lbl_condition_remove">Remove condition</string>
+    <string name="lbl_rating_at_least">Rating is at least</string>
+    <string name="lbl_rating_at_most">Rating is at most</string>
+    <string name="lbl_rating_more">Rating is more than</string>
+    <string name="lbl_rating_less">Rating is less than</string>
+    <string name="lbl_rating_equal">Rating is exactly</string>
+    <string name="lbl_rating_not_equal">Rating is not</string>
+    <string name="lbl_rating_missing">No rating</string>
 </resources>

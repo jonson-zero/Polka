@@ -29,6 +29,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextPaint
 import android.text.TextUtils
@@ -231,6 +232,20 @@ internal open class CoverRowView(context: Context, private val coverSize: Int) :
     private var subtitle = ""
     private var shownTitle: CharSequence = ""
     private var shownSubtitle: CharSequence = ""
+    private val iconSize = context.dp(16).toInt()
+    private val iconSpace = context.dp(6)
+    private var icon: Drawable? = null
+
+    /** Shown before the subtitle. */
+    fun setIcon(icon: Drawable?) {
+        if (icon == this.icon) return
+        this.icon = icon
+        ellipsize()
+        invalidate()
+    }
+
+    private val subtitleStart
+        get() = if (icon != null) iconSize + iconSpace else 0f
 
     protected open val endSpace: Int
         get() = 0
@@ -261,7 +276,12 @@ internal open class CoverRowView(context: Context, private val coverSize: Int) :
         if (available <= 0) return
         shownTitle = TextUtils.ellipsize(title, titlePaint, available, TextUtils.TruncateAt.END)
         shownSubtitle =
-            TextUtils.ellipsize(subtitle, subtitlePaint, available, TextUtils.TruncateAt.END)
+            TextUtils.ellipsize(
+                subtitle,
+                subtitlePaint,
+                available - subtitleStart,
+                TextUtils.TruncateAt.END,
+            )
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
@@ -275,7 +295,16 @@ internal open class CoverRowView(context: Context, private val coverSize: Int) :
         y -= titlePaint.fontMetrics.ascent
         canvas.drawText(shownTitle, 0, shownTitle.length, textStart, y, titlePaint)
         y += titlePaint.fontMetrics.descent - subtitlePaint.fontMetrics.ascent
-        canvas.drawText(shownSubtitle, 0, shownSubtitle.length, textStart, y, subtitlePaint)
+        val x = textStart + subtitleStart
+        canvas.drawText(shownSubtitle, 0, shownSubtitle.length, x, y, subtitlePaint)
+        icon?.let {
+            val center =
+                y + (subtitlePaint.fontMetrics.ascent + subtitlePaint.fontMetrics.descent) / 2
+            val left = textStart.toInt()
+            val top = (center - iconSize / 2f).toInt()
+            it.setBounds(left, top, left + iconSize, top + iconSize)
+            it.draw(canvas)
+        }
     }
 }
 

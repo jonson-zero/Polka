@@ -41,5 +41,7 @@ internal interface PlaylistHandle {
 
     suspend fun rewrite(songs: List<Song>)
 
+    suspend fun update(added: List<Song>, removed: List<Song>)
+
     suspend fun delete()
 }

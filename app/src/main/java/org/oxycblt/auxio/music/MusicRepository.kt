@@ -25,12 +25,15 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.oxycblt.auxio.image.covers.SettingCovers
 import org.oxycblt.auxio.music.MusicRepository.IndexingWorker
 import org.oxycblt.auxio.music.locations.LocationMode
 import org.oxycblt.auxio.music.shim.WriteOnlyMutableCache
+import org.oxycblt.auxio.music.smart.SmartPlaylistStore
 import org.oxycblt.musikr.Config
 import org.oxycblt.musikr.IndexingProgress
 import org.oxycblt.musikr.Interpretation
@@ -129,7 +132,7 @@ interface MusicRepository {
      * @param name The name of the new [Playlist].
      * @param songs The songs to populate the new [Playlist] with.
      */
-    suspend fun createPlaylist(name: String, songs: List<Song>)
+    suspend fun createPlaylist(name: String, songs: List<Song>): Music.UID?
 
     /**
      * Rename a [Playlist].
@@ -163,6 +166,16 @@ interface MusicRepository {
     suspend fun rewritePlaylist(playlist: Playlist, songs: List<Song>)
 
     /**
+     * Automatically add and remove songs, without recording it as an edit by the user.
+     *
+     * @param block Returns the songs to add and remove. No other edit can happen while it runs.
+     */
+    suspend fun updatePlaylist(
+        uid: Music.UID,
+        block: suspend (Library, Playlist) -> PlaylistUpdate?,
+    )
+
+    /**
      * Request that a music loading operation is started by the current [IndexingWorker]. Does
      * nothing if one is not available.
      *
@@ -188,6 +201,8 @@ interface MusicRepository {
          */
         fun onMusicChanges(changes: Changes)
     }
+
+    class PlaylistUpdate(val added: List<Song>, val removed: List<Song>)
 
     /**
      * Flags indicating which kinds of music information changed.
@@ -245,12 +260,14 @@ constructor(
     private val storedPlaylists: StoredPlaylists,
     private val settingCovers: SettingCovers,
     private val musicSettings: MusicSettings,
+    private val smartPlaylists: SmartPlaylistStore,
 ) : MusicRepository {
     private val updateListeners = mutableListOf<MusicRepository.UpdateListener>()
     private val indexingListeners = mutableListOf<MusicRepository.IndexingListener>()
     @Volatile private var indexingWorker: IndexingWorker? = null
 
     @Volatile override var library: MutableLibrary? = null
+    private val editLock = Mutex()
     @Volatile private var previousCompletedState: IndexingState.Completed? = null
     @Volatile private var currentIndexingState: IndexingState? = null
     override val indexingState: IndexingState?
@@ -317,44 +334,73 @@ constructor(
                 ?: findPlaylist(uid)
         })
 
-    override suspend fun createPlaylist(name: String, songs: List<Song>) {
-        val library = synchronized(this) { library ?: return }
+    override suspend fun createPlaylist(name: String, songs: List<Song>): Music.UID? {
         L.d("Creating playlist $name with ${songs.size} songs")
-        val newLibrary = library.createPlaylist(name, songs)
-        synchronized(this) { this.library = newLibrary }
-        withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
+        var uid: Music.UID? = null
+        edit { library ->
+            library.createPlaylist(name, songs).also { new ->
+                uid = new.playlists.find { library.findPlaylist(it.uid) == null }?.uid
+            }
+        }
+        return uid
     }
 
     override suspend fun renamePlaylist(playlist: Playlist, name: String) {
-        val library = synchronized(this) { library ?: return }
         L.d("Renaming $playlist to $name")
-        val newLibrary = library.renamePlaylist(playlist, name)
-        synchronized(this) { this.library = newLibrary }
-        withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
+        edit { it.renamePlaylist(it.findPlaylist(playlist.uid) ?: playlist, name) }
     }
 
     override suspend fun deletePlaylist(playlist: Playlist) {
-        val library = synchronized(this) { library ?: return }
         L.d("Deleting $playlist")
-        val newLibrary = library.deletePlaylist(playlist)
-        synchronized(this) { this.library = newLibrary }
-        withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
+        edit {
+            it.deletePlaylist(playlist).also { smartPlaylists.edit(playlist.uid) { null } }
+        }
     }
 
     override suspend fun addToPlaylist(songs: List<Song>, playlist: Playlist) {
-        val library = synchronized(this) { library ?: return }
         L.d("Adding ${songs.size} songs to $playlist")
-        val newLibrary = library.addToPlaylist(playlist, songs)
-        synchronized(this) { this.library = newLibrary }
-        withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
+        edit {
+            smartPlaylists.edit(playlist.uid) { old -> old?.onUserAdded(songs.uids()) }
+            it.addToPlaylist(playlist, songs)
+        }
     }
 
     override suspend fun rewritePlaylist(playlist: Playlist, songs: List<Song>) {
-        val library = synchronized(this) { library ?: return }
         L.d("Rewriting $playlist with ${songs.size} songs")
-        val newLibrary = library.rewritePlaylist(playlist, songs)
-        synchronized(this) { this.library = newLibrary }
-        withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
+        edit {
+            smartPlaylists.edit(playlist.uid) { old ->
+                old?.onUserRewrote(playlist.songs.uids(), songs.uids())
+            }
+            it.rewritePlaylist(playlist, songs)
+        }
+    }
+
+    override suspend fun updatePlaylist(
+        uid: Music.UID,
+        block: suspend (Library, Playlist) -> MusicRepository.PlaylistUpdate?,
+    ) = edit { library ->
+        val playlist = library.findPlaylist(uid) ?: return@edit library
+        val update = block(library, playlist)
+        if (update == null || (update.added.isEmpty() && update.removed.isEmpty())) {
+            library
+        } else {
+            L.d("Adding ${update.added.size} and removing ${update.removed.size} in $playlist")
+            library.updatePlaylist(playlist, update.added, update.removed)
+        }
+    }
+
+    private fun List<Song>.uids() = mapTo(HashSet()) { it.uid }
+
+    private suspend fun edit(block: suspend (MutableLibrary) -> MutableLibrary) {
+        val isChanged = editLock.withLock {
+            val old = library ?: return
+            val new = block(old)
+            synchronized(this) { library = new }
+            new !== old
+        }
+        if (isChanged) {
+            withContext(Dispatchers.Main) { dispatchLibraryChange(device = false, user = true) }
+        }
     }
 
     @Synchronized
@@ -463,27 +509,32 @@ constructor(
         val userLibraryChanged: Boolean
         // We want to make sure that all reads and writes are synchronized due to the sheer
         // amount of consumers of MusicRepository.
-        synchronized(this) {
-            // It's possible that this reload might have changed nothing, so make sure that
-            // hasn't happened before dispatching a change to all consumers.
+        editLock.withLock {
+            synchronized(this) {
+                // It's possible that this reload might have changed nothing, so make sure that
+                // hasn't happened before dispatching a change to all consumers.
 
-            // This is an old compat shim back when device library and user library were different
-            // thinks. For the sake of avoiding drastic changes, it sticks around.
-            // TODO: Remove this once you start work on kindred.
-            deviceLibraryChanged =
-                this.library?.songs != newLibrary.songs ||
-                    this.library?.albums != newLibrary.albums ||
-                    this.library?.artists != newLibrary.artists ||
-                    this.library?.genres != newLibrary.genres
-            userLibraryChanged = this.library?.playlists != newLibrary.playlists
-            // Playlists are only changed from within the app. If the songs are the same, then any
-            // difference is an edit made while music was loading, and the current library has it.
-            if (!deviceLibraryChanged) {
-                L.d("Library has not changed, skipping update")
-                return
+                // This is an old compat shim back when device library and user library were
+                // different
+                // thinks. For the sake of avoiding drastic changes, it sticks around.
+                // TODO: Remove this once you start work on kindred.
+                deviceLibraryChanged =
+                    this.library?.songs != newLibrary.songs ||
+                        this.library?.albums != newLibrary.albums ||
+                        this.library?.artists != newLibrary.artists ||
+                        this.library?.genres != newLibrary.genres
+                userLibraryChanged = this.library?.playlists != newLibrary.playlists
+                // Playlists are only changed from within the app. If the songs are the same, then
+                // any
+                // difference is an edit made while music was loading, and the current library has
+                // it.
+                if (!deviceLibraryChanged) {
+                    L.d("Library has not changed, skipping update")
+                    return
+                }
+
+                this.library = newLibrary
             }
-
-            this.library = newLibrary
         }
 
         // Consumers expect their updates to be on the main thread (notably PlaybackService),

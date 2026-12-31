@@ -151,6 +151,21 @@ interface MutableLibrary : Library {
     suspend fun rewritePlaylist(playlist: Playlist, songs: List<Song>): MutableLibrary
 
     /**
+     * Add and remove songs without touching the rest of a [Playlist]. Unlike [rewritePlaylist],
+     * this keeps songs that are not in the library right now.
+     *
+     * @param playlist the playlist to edit
+     * @param added the songs to append to the playlist
+     * @param removed the songs to remove from the playlist
+     * @return a new [MutableLibrary] with the edited playlist
+     */
+    suspend fun updatePlaylist(
+        playlist: Playlist,
+        added: List<Song>,
+        removed: List<Song>,
+    ): MutableLibrary
+
+    /**
      * Remove a [Playlist].
      *
      * This will commit to whatever playlist source the given [Playlist] was loaded from.
