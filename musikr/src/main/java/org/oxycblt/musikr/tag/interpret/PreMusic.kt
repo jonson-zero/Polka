@@ -63,16 +63,23 @@ internal data class PreAlbum(
     val rawName: String?,
     val releaseType: ReleaseType,
     val preArtists: PreArtistsFrom,
+    /**
+     * The folder that tells this edition from others with the same tags, null for the first one.
+     */
+    val edition: String? = null,
 ) {
     val uid =
         // Attempt to use a MusicBrainz ID first before falling back to a hashed UID.
-        musicBrainzId?.let { Music.UID.musicBrainz(Music.UID.Item.ALBUM, it) }
+        musicBrainzId
+            ?.takeIf { edition == null }
+            ?.let { Music.UID.musicBrainz(Music.UID.Item.ALBUM, it) }
             ?: Music.UID.auxio(Music.UID.Item.ALBUM) {
                 // Hash based on only names despite the presence of a date to increase stability.
-                // I don't know if there is any situation where an artist will have two albums with
-                // the exact same name, but if there is, I would love to know.
                 update(rawName)
                 update(preArtists.preArtists.mapNotNull { it.rawName })
+                if (edition != null) {
+                    update(edition)
+                }
             }
 }
 

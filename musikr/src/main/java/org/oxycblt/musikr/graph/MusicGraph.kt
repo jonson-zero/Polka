@@ -296,6 +296,10 @@ private class MusicGraphBuilderImpl : MusicGraph.Builder {
             }
         }
 
+        for (vertex in albumVertices.values.toList()) {
+            splitAlbumEditions(vertex)
+        }
+
         // Remove any edges that wound up connecting to the same artist or genre
         // in the end after simplification.
         albumVertices.values.forEach {
@@ -506,6 +510,19 @@ private class MusicGraphBuilderImpl : MusicGraph.Builder {
         clusterSet.remove(dst)
         for (src in clusterSet) {
             meldAlbumVertices(src, dst)
+        }
+    }
+
+    private fun splitAlbumEditions(vertex: AlbumVertex) {
+        // The first edition keeps the vertex, and with it the UID of the album.
+        for (edition in splitEditions(vertex.songVertices).drop(1)) {
+            val preAlbum = vertex.preAlbum.copy(edition = edition.root.components.unixString)
+            val editionVertex = AlbumVertex(preAlbum, vertex.artistVertices.toMutableList())
+            editionVertex.artistVertices.forEach { it.albumVertices.add(editionVertex) }
+            vertex.songVertices.removeAll(edition.songs.toSet())
+            editionVertex.songVertices.addAll(edition.songs)
+            edition.songs.forEach { it.albumVertex = editionVertex }
+            albumVertices[preAlbum] = editionVertex
         }
     }
 
